@@ -1,0 +1,24 @@
+:root { --ink: #23302f; --soft: #51625f; --paper: #dfe5df; --panel: #f3f5f0; --line: #b4c0b9; color-scheme: light; }
+* { box-sizing: border-box; }
+body { margin: 0; height: 100dvh; overflow: hidden; background: var(--paper); color: var(--ink); font: 15px/1.4 "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+header { position: fixed; top: 20px; left: 24px; pointer-events: none; }
+h1 { margin: 0; font: 600 26px/1.1 "Iowan Old Style", Palatino, Georgia, serif; }
+header p { margin: 4px 0 0; color: var(--soft); }
+#controls { position: fixed; top: 20px; right: 24px; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+#controls div { display: flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--panel); }
+button { font: inherit; color: inherit; background: none; border: 0; border-left: 1px solid var(--line); padding: 7px 12px; cursor: pointer; }
+button:first-child { border-left: 0; }
+button:hover { background: #fff; }
+button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid #1f6f8b; outline-offset: -2px; }
+label { cursor: pointer; }
+#bone { position: fixed; left: 24px; bottom: 20px; margin: 0; min-height: 1.4em; font-weight: 600; pointer-events: none; }
+#bone span { font-weight: 400; color: var(--soft); }
+footer { position: fixed; right: 24px; bottom: 20px; font-size: 12px; color: var(--soft); }
+a { color: inherit; }
+@media (max-width: 700px) {
+  header { top: 14px; left: 16px; }
+  #controls { top: 68px; left: 16px; right: 16px; align-items: flex-start; }
+  button { padding: 7px 9px; }
+  #bone { left: 16px; bottom: 44px; } footer { left: 16px; right: 16px; bottom: 14px; }
+}

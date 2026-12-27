@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dancing Hippo</title>
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<canvas id="view" aria-label="3D hippo skeleton. Drag to turn it, scroll to zoom."></canvas>
+<header><h1>Dancing Hippo</h1><p>Standing</p></header>
+<div id="controls">
+  <div role="group" aria-label="Camera view">
+    <button data-view="side">Side</button><button data-view="front">Front</button><button data-view="back">Back</button><button data-view="top">Top</button><button data-view="quarter">Three-quarter</button>
+  </div>
+  <label><input type="checkbox" id="tint"> Tint modelled bones</label>
+</div>
+<p id="bone" role="status">Loading the skeleton…</p>
+<footer>Scans: Lapworth Museum of Geology, Jack Mayer Wood, <a href="https://zenodo.org/records/10365907">CC BY-NC</a></footer>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
