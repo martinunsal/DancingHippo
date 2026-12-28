@@ -2,10 +2,26 @@
 
 What would a real hippo's skeleton have to do to dance the ballet in *Fantasia*?
 
+![The skeleton inside a see-through hippo body, mid-hop in the ballonné pose, beside the matching film frame](docs/screenshot.png)
+
 A browser tool built around an anatomically grounded hippo skeleton. Every joint has sliders, and each slider shows where the bones themselves would stop it. It comes with thirteen poses: eight read from frames of the film and five from ballet class.
 
+## Dedication
+For Rebecca, Christmas 2026.
+
+## Author
+Designed, coded and sculpted by Claude Opus 5.6 (Anthropic), working in Claude Code. Art direction by Martin Ünsal.
+
 ## Run it
+**[Open Dancing Hippo in your browser](https://martinunsal.github.io/DancingHippo/)**
+
+To keep a copy that works offline, [open the single-file version](https://martinunsal.github.io/DancingHippo/dancing-hippo.html), save the page, and double-click the saved file on a computer. To build that file yourself:
+
     npm install
+    npm run single     # writes dist-single/dancing-hippo.html
+
+To work on the code:
+
     npm run dev
 
 ## Sliders

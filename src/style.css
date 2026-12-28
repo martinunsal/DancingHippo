@@ -12,7 +12,7 @@ button:hover { background: #fff; }
 #controls [aria-pressed=true] { background: var(--ink); color: #fff; }
 :is(button, a, summary, input):focus-visible { outline: 2px solid #1f6f8b; outline-offset: -2px; }
 label { cursor: pointer; }
-#film { position: absolute; right: 20px; bottom: 44px; width: 236px; margin: 0; background: var(--ink); color: #fff; border-radius: 6px; overflow: hidden; }
+#film { position: absolute; z-index: 1; right: 20px; bottom: 16px; width: 236px; margin: 0; background: var(--ink); color: #fff; border-radius: 6px; overflow: hidden; }
 #film.big { width: min(560px, calc(100% - 40px)); }
 #film button { display: block; width: 100%; padding: 0; cursor: zoom-in; }
 #film.big button { cursor: zoom-out; }
@@ -21,9 +21,9 @@ label { cursor: pointer; }
 #film figcaption span { display: block; font-size: 11px; color: #c3cec9; }
 .effects label { display: block; padding: 3px 0; font-size: 14px; }
 #growing { position: absolute; left: 24px; top: 58px; margin: 0; font-size: 13px; color: var(--soft); }
-#bone { position: absolute; left: 24px; bottom: 44px; margin: 0; min-height: 1.4em; font-weight: 600; pointer-events: none; }
+#bone { position: absolute; left: 24px; right: 276px; bottom: 60px; margin: 0; min-height: 1.4em; font-weight: 600; pointer-events: none; }
 #bone span { font-weight: 400; color: var(--soft); }
-footer { position: absolute; left: 24px; right: 24px; bottom: 16px; font-size: 12px; color: var(--soft); }
+footer { position: absolute; left: 24px; right: 276px; bottom: 16px; font-size: 12px; color: var(--soft); }
 a { color: inherit; }
 
 aside { background: var(--panel); border-left: 1px solid var(--line); overflow-y: auto; }
@@ -79,8 +79,8 @@ input[type=range]::-moz-range-thumb { width: 12px; height: 12px; border-radius: 
   #controls { top: 42px; left: 14px; right: 14px; align-items: flex-start; gap: 6px; }
   #controls button { padding: 5px 9px; } #controls label { font-size: 12px; line-height: 1.25; max-width: 84px; }
   #controls [aria-label=Body] { position: absolute; top: -34px; right: 0; } #controls [aria-label=Body] button { padding: 4px 7px; font-size: 13px; }
-  #growing { left: 14px; top: auto; bottom: 86px; }
-  #film { right: 14px; bottom: 40px; width: 112px; } #film figcaption { padding: 4px 7px 5px; font-size: 12px; } #film:not(.big) figcaption span { display: none; } #film.big { width: 270px; }
-  #bone { left: 14px; right: 140px; bottom: 44px; font-size: 14px; } footer { left: 14px; right: 14px; bottom: 6px; font-size: 10px; }
+  #growing { left: 14px; top: auto; bottom: 108px; }
+  #film { right: 14px; bottom: 8px; width: 112px; } #film figcaption { padding: 4px 7px 5px; font-size: 12px; } #film:not(.big) figcaption span { display: none; } #film.big { width: 270px; }
+  #bone { left: 14px; right: 140px; bottom: 66px; font-size: 14px; } footer { left: 14px; right: 136px; bottom: 6px; font-size: 10px; }
   #top { position: static; padding: 12px 14px; } #status { min-height: 0; }
 }

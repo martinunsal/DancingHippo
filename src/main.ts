@@ -11,9 +11,19 @@ import { Panel } from './panel';
 import poses from './poses.json';
 import { buildRig, withFeet, type BoneInfo, type Pose, type Rig, type V3 } from './rig';
 import type { ToWorker } from './worker';
+import BodyWorker from './body-worker.ts?worker&inline';
+import LimitWorker from './worker.ts?worker&inline';
 
 // World: +X is the hippo's forward, +Y up, +Z its right. Units are metres.
 const BONE = new THREE.Color('#e6dcc4'), MODELLED = new THREE.Color('#6fa3c4'), CRASH = new THREE.Color('#d4513f');
+/** Files packed into the page itself, when this is the single-file version (see tools/single_file.mjs). */
+const packed = (path: string) => document.getElementById(`file:${path}`);
+async function asset(path: string): Promise<ArrayBuffer> {
+  const box = packed(path);
+  if (!box) { const r = await fetch(`./${path}`); if (!r.ok) throw new Error(`${path}: ${r.status}`); return r.arrayBuffer(); }
+  const bytes = Uint8Array.from(atob(box.textContent!), (c) => c.charCodeAt(0));
+  return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+}
 const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
 const canvas = $<HTMLCanvasElement>('#view'), stage = $('main'), label = $('#bone'), tint = $<HTMLInputElement>('#tint');
 
@@ -100,7 +110,7 @@ function clothe(m: THREE.MeshStandardMaterial) {
 
 async function start() {
   const loader = new GLTFLoader();
-  const [shown, solid] = await Promise.all(['hippo_skeleton', 'hippo_collision'].map((n) => loader.loadAsync(`./models/${n}.glb`)));
+  const [shown, solid] = await Promise.all(['hippo_skeleton', 'hippo_collision'].map((n) => asset(`models/${n}.glb`).then((data) => loader.parseAsync(data, ''))));
   const bones: BoneMesh[] = [], info: BoneInfo[] = [], hits: HitMesh[] = [];
   shown.scene.updateMatrixWorld(true);
   shown.scene.traverse((o) => {
@@ -156,7 +166,7 @@ async function start() {
   // the skeleton moves at once; the skin follows only when it is finished. Two workers share the job.
   const grown = new Map<string, Surface>(), growing = $('#growing'), touches: Touches = { bulge: false, rolls: false };
   const growers = (['body', 'detail'] as const).map((share) => {
-    const w = new Worker(new URL('./body-worker.ts', import.meta.url), { type: 'module' });
+    const w = new BodyWorker();
     w.postMessage({ type: 'init', bones: all, rig, share } satisfies ToBody);
     w.onmessage = ({ data }) => {
       if (data.version !== bodyVersion) return;
@@ -255,7 +265,7 @@ async function start() {
   let version = 0;
   const count = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 2)), finished = new Set<number>();
   const workers = Array.from({ length: count }, (_, n) => {
-    const w = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+    const w = new LimitWorker();
     w.onmessage = ({ data }) => {
       if (data.type === 'ready' || data.version !== version) return;
       if (data.type === 'band') panel.band(data.dof, data.red);
@@ -302,7 +312,7 @@ async function start() {
   function project(p?: Entry) {
     film.hidden = !p?.film;
     if (!p?.film) return;
-    still.src = `./frames/${p.film}`; still.alt = `${p.name} as danced in Fantasia`;
+    still.src = packed(`frames/${p.film}`)?.textContent ?? `./frames/${p.film}`; still.alt = `${p.name} as danced in Fantasia`;
     $('#film figcaption').replaceChildren(p.name, Object.assign(document.createElement('span'), { textContent: 'Fantasia (1940), © Disney' }));
   }
   let section = '';
