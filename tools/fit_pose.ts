@@ -1,12 +1,12 @@
-// Finds joint angles that make the skeleton match a drawing. Usage: npm run fit [seed]
-// "drawn" gets as close as it can and only mildly dislikes collisions; "honest" may never enter the red.
+// Finds joint angles that make the skeleton strike a ballet pose. Usage: npm run fit <pose> [seed]
+// "balletic" gets as close as it can and only mildly dislikes collisions; "plausible" may never enter the red.
 import { Vector3 } from 'three';
 import { Checker } from '../src/collide';
 import { buildRig, withFeet, type Pose } from '../src/rig';
 import { loadBones, loadHits } from '../tests/load';
 
 const bones = withFeet(loadBones()), rig = buildRig(bones), hits = loadHits(), c = new Checker(bones, rig, hits), sk = c.sk;
-let seed = Number(process.argv[2] ?? 1);
+let seed = Number(process.argv[3] ?? 1);
 const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2 ** 32; };
 const at = (n: string, v = new Vector3()) => v.setFromMatrixPosition(sk.world[sk.index.get(n)!]);
 const deg = (r: number) => (r * 180) / Math.PI, side = (a: number, out = 0): [number, number, number] => [Math.cos((a * Math.PI) / 180), Math.sin((a * Math.PI) / 180), out];
@@ -17,32 +17,47 @@ for (let i = 0; i < skull.length; i += 3) far = Math.max(far, skull[i]);
 for (let i = 0; i < skull.length; i += 3) { mid.x += skull[i]; mid.y += skull[i + 1]; if (skull[i] > far - 0.08) { tip.x += skull[i]; tip.y += skull[i + 1]; n++; } }
 const muzzle = tip.divideScalar(n).sub(mid.divideScalar(skull.length / 3)).normalize();
 
-// Arabesque, read off the drawing. Angles are in the side plane: 0 = forward, 90 = up, 180 = back. +z is the hippo's right.
-type Aim = [what: string, from: string, to: string, dir: [number, number, number], weight: number];
-const AIMS: Aim[] = [
-  ['trunk', 'L4', 'C7', side(78), 2],
-  ['standing thigh', 'femur_R', 'tibia_fibula_R', side(-84), 2], ['standing shin', 'tibia_fibula_R', 'ankle_R', side(-113), 2],
-  ['trailing thigh', 'femur_L', 'tibia_fibula_L', side(217, -0.15), 2], ['trailing shin', 'tibia_fibula_L', 'ankle_L', side(188, -0.15), 2], ['trailing foot', 'ankle_L', 'hind_toe3_phalanx3_L', side(200, -0.15), 1],
-  ['raised upper arm', 'humerus_R', 'radius_ulna_R', [0.3, 0.8, 0.4], 0.5], ['raised forearm', 'radius_ulna_R', 'wrist_R', [0.15, 1, 0.1], 2], ['raised hand', 'wrist_R', 'fore_toe3_phalanx3_R', [0.45, 0.9, 0], 0.7],
-  ['back upper arm', 'humerus_L', 'radius_ulna_L', [-0.6, 0, -0.8], 0.7], ['back forearm', 'radius_ulna_L', 'wrist_L', [-0.75, 0, -0.65], 2], ['back hand', 'wrist_L', 'fore_toe3_phalanx3_L', [-0.75, -0.2, -0.65], 0.7],
-  ['tail', 'Ca1', 'Ca14', side(188), 0.5],
-];
-const goals = AIMS.map((a) => new Vector3(...a[3]).normalize()), u = new Vector3(), w = new Vector3();
+type Dir = [number, number, number];
+type Aim = [what: string, from: string, to: string, dir: Dir, weight: number];
+interface Target { aims: Aim[]; muzzle: number; flat: string[]; toes?: Dir; on: string[]; mirror?: boolean }
+// Angles given to side() are in the side plane: 0 = forward, 90 = up, 180 = back. +z is the hippo's right.
+const leg = (s: string, thigh: Dir, shin: Dir, foot?: Dir): Aim[] => [[`thigh ${s}`, `femur_${s}`, `tibia_fibula_${s}`, thigh, 2], [`shin ${s}`, `tibia_fibula_${s}`, `ankle_${s}`, shin, 2], ...(foot ? [[`foot ${s}`, `ankle_${s}`, `hind_toe3_phalanx3_${s}`, foot, 1.5] as Aim] : [])];
+const arm = (s: string, upper: Dir, fore: Dir, hand: Dir): Aim[] => [[`upper arm ${s}`, `humerus_${s}`, `radius_ulna_${s}`, upper, 0.6], [`forearm ${s}`, `radius_ulna_${s}`, `wrist_${s}`, fore, 2], [`hand ${s}`, `wrist_${s}`, `fore_toe3_phalanx3_${s}`, hand, 0.7]];
+const trunk = (a: number): Aim => ['trunk', 'L4', 'C7', side(a), 2], tail = (a: number): Aim => ['tail', 'Ca1', 'Ca14', side(a), 0.5];
+const POSES: Record<string, Target> = {
+  // read off a drawing
+  arabesque: { muzzle: 12, flat: ['R'], on: ['R'], aims: [trunk(78), tail(188), ...leg('R', side(-84), side(-113)), ...leg('L', side(217, -0.15), side(188, -0.15), side(200, -0.15)), ...arm('R', [0.3, 0.8, 0.4], [0.15, 1, 0.1], [0.45, 0.9, 0]), ...arm('L', [-0.6, 0, -0.8], [-0.75, 0, -0.65], [-0.75, -0.2, -0.65])] },
+  // the rest follow the textbook position for a human dancer
+  plie: { muzzle: 5, flat: ['R'], toes: [0.65, 0, 0.75], on: ['R', 'L'], mirror: true, aims: [trunk(88), tail(200), ...leg('R', [0.35, -0.45, 0.82], [-0.2, -0.9, -0.38]), ...arm('R', [0.35, -0.2, 0.9], [0.5, -0.1, 0.85], [0.6, -0.2, 0.75])] },
+  pointe: { muzzle: 15, flat: [], on: ['R', 'L'], mirror: true, aims: [trunk(90), tail(200), ...leg('R', side(-88), side(-93), side(-90)), ...arm('R', [0.3, 0.75, 0.6], [0.2, 0.95, -0.2], [0.2, 0.7, -0.65])] },
+  pirouette: { muzzle: 5, flat: [], on: ['R'], aims: [trunk(90), tail(200), ...leg('R', side(-88), side(-93), side(-90)), ...leg('L', [0.5, -0.2, -0.84], [-0.25, -0.75, 0.6], [0, -0.85, 0.5]), ...arm('R', [0.5, -0.3, 0.8], [0.8, 0.05, -0.6], [0.45, 0, -0.9]), ...arm('L', [0.5, -0.3, -0.8], [0.8, 0.05, 0.6], [0.45, 0, 0.9])] },
+  jete: { muzzle: 15, flat: [], on: [], aims: [trunk(85), tail(190), ...leg('R', side(5), side(-3), side(-8)), ...leg('L', side(185), side(178), side(182)), ...arm('L', [0.7, 0.4, -0.5], [0.85, 0.5, -0.2], [0.9, 0.4, 0]), ...arm('R', [-0.2, 0.1, 0.95], [-0.3, 0.2, 0.9], [-0.3, 0, 0.95])] },
+};
+const T = POSES[process.argv[2] ?? 'arabesque'];
+if (!T) throw new Error(`Poses: ${Object.keys(POSES).join(', ')}`);
+const goals = T.aims.map((a) => new Vector3(...a[3]).normalize()), u = new Vector3(), w = new Vector3();
+const air = ['Ca14', ...['R', 'L'].flatMap((s) => [`tibia_fibula_${s}`, `radius_ulna_${s}`, `fore_toe3_phalanx3_${s}`, ...(T.on.includes(s) ? [] : [`ankle_${s}`, `hind_toe3_phalanx3_${s}`])])];
+/** Mirrored poses are searched on the right side only. */
+const whole = (p: Pose): Pose => (T.mirror ? { ...p, ...Object.fromEntries(Object.entries(p).filter(([k]) => /R\./.test(k)).map(([k, v]) => [k.replace('R.', 'L.'), v])) } : p);
 function errors(pose: Pose): [string, number, number][] {
-  sk.solve(pose);
-  const out = AIMS.map((a, i): [string, number, number] => [a[0], deg(at(a[2], u).sub(at(a[1], w)).angleTo(goals[i])), a[4]]);
+  sk.solve(whole(pose));
+  const out = T.aims.map((a, i): [string, number, number] => [a[0], deg(at(a[2], u).sub(at(a[1], w)).angleTo(goals[i])), a[4]]);
   const turned = (bone: string, v: Vector3) => v.transformDirection(sk.world[sk.index.get(bone)!]);
-  out.push(['muzzle', deg(turned('skull', u.copy(muzzle)).angleTo(w.set(...side(12)).normalize())), 1.5]);
-  out.push(['sole flat', deg(turned('ankle_R', u.set(0, 1, 0)).angleTo(w.set(0, 1, 0))), 3], ['foot forward', deg(turned('ankle_R', u.set(1, 0, 0)).angleTo(w.set(1, 0, 0))), 0.5]);
+  out.push(['muzzle', deg(turned('skull', u.copy(muzzle)).angleTo(w.set(...side(T.muzzle)).normalize())), 1.5]);
+  for (const s of T.flat) out.push(['sole flat', deg(turned(`ankle_${s}`, u.set(0, 1, 0)).angleTo(w.set(0, 1, 0))), 3], ['toes point', deg(turned(`ankle_${s}`, u.set(1, 0, 0)).angleTo(w.set(...(T.toes ?? [1, 0, 0])).normalize())), 0.5]);
   for (const [name, bone, k] of [['chest square', 'T5', 2.5], ['shoulders square', 'T1', 1], ['hips square', 'pelvis', 1.5]] as const) out.push([name, deg(turned(bone, u.set(0, 0, 1)).angleTo(w.set(0, 0, 1))), k]);
+  if (T.on.length) { // everything but the standing feet stays off the floor
+    const floor = Math.min(...T.on.map((s) => at(`hind_toe3_phalanx3_${s}`, u).y)), low = Math.min(...air.map((n) => at(n, u).y)) - floor;
+    out.push(['too low (cm)', Math.max(0, 0.08 - low) * 100, 4]);
+  }
   return out;
 }
-const dofs = rig.dofs.filter((d) => !/L?R?\.?ftoes|htoesR/.test(d.id));
+const dofs = rig.dofs.filter((d) => d.id !== 'body.lift' && !d.id.startsWith('ftoes') && !T.flat.some((s) => d.id.startsWith(`htoes${s}`)) && !(T.mirror && (/L\./.test(d.id) || /\.(side|twist|turn|roll)$/.test(d.id) && !/R\./.test(d.id))));
 const fit = (p: Pose) => errors(p).reduce((t, [, e, k]) => t + k * (e / 10) ** 2, 0) + dofs.reduce((t, d) => t + (/^(loin|chest|neck|head)\.(twist|side|turn)|^blade/.test(d.id) ? 0.6 : 0.06) * ((p[d.id] ?? 0) / 30) ** 2, 0); // no bone stops spine twist or a sliding shoulder blade, but muscle would, so discourage both
 
 /** Random search. `hit` is the price of each collision; Infinity forbids them. */
 function improve(start: Pose, hit: number, seconds: number, first = 25) {
-  const price = (p: Pose, limit: number) => { const f = fit(p); if (f >= limit || !hit) return f; const k = c.problems(p).length; return k ? f + hit * k : f; };
+  const price = (p: Pose, limit: number) => { const f = fit(p); if (f >= limit || !hit) return f; const k = c.problems(whole(p)).length; return k ? f + hit * k : f; };
   let best = { ...start }, cost = price(best, Infinity), size = first; const end = performance.now() + seconds * 1000;
   while (performance.now() < end) {
     const p = { ...best }, count = rnd() < 0.4 ? 1 : rnd() < 0.6 ? 2 : 4, s = size * (0.05 + rnd());
@@ -52,19 +67,18 @@ function improve(start: Pose, hit: number, seconds: number, first = 25) {
   }
   return best;
 }
-function finish(best: Pose, honest: boolean) {
-  for (const d of dofs) { const p = { ...best, [d.id]: Math.round(best[d.id] ?? 0) }; if (!honest || !c.problems(p).length) best = p; } // whole degrees
+function finish(best: Pose, plausible: boolean) {
+  for (const d of dofs) { const p = { ...best, [d.id]: Math.round(best[d.id] ?? 0) }; if (!plausible || !c.problems(whole(p)).length) best = p; } // whole degrees
   return { best, cost: fit(best) };
 }
-const free = improve({}, 0, 4), drawn = improve(free, 0.5, 14);
-let clean = drawn;
-if (seed % 2) clean = {}; else for (const hit of [2, 6, 20]) clean = improve(clean, hit, 4);
-while (c.problems(clean).length) clean = Object.fromEntries(Object.entries(clean).map(([k, v]) => [k, v * 0.95])); // back off towards standing until clear
+const free = improve({}, 0, 4), close = improve(free, 0.5, 14);
+let clean = close;
+for (const hit of [2, 6, 20]) clean = improve(clean, hit, 4);
+while (c.problems(whole(clean)).length) clean = Object.fromEntries(Object.entries(clean).map(([k, v]) => [k, v * 0.95])); // back off towards standing until clear
 clean = improve(clean, Infinity, 20);
-for (const honest of [false, true]) {
-  const { best, cost } = finish(honest ? clean : drawn, honest);
-  const pose = Object.fromEntries(dofs.filter((d) => Math.round(best[d.id] ?? 0)).map((d) => [d.id, best[d.id]]));
-  const e = errors(pose), low = (re: RegExp) => Math.min(...hits.filter((h) => re.test(h.name)).map((h) => { let y = 9; const m = sk.world[sk.index.get(h.name)!]; for (let i = 0; i < h.position.length; i += 3) y = Math.min(y, u.set(h.position[i], h.position[i + 1], h.position[i + 2]).applyMatrix4(m).y); return y; }));
-  const foot = low(/^hind_.*_R$/), rest = low(/^(?!hind_.*_R$)/);
-  console.log(JSON.stringify({ kind: honest ? 'honest' : 'drawn', cost: +cost.toFixed(2), clearance: +(rest - foot).toFixed(3), off: Object.fromEntries(e.map((x) => [x[0], Math.round(x[1])])), problems: c.problems(pose).map((p) => (p.kind === 'apart' ? `${p.joint} apart` : `${p.a}/${p.b}`)), pose }));
+for (const plausible of [false, true]) {
+  const { best, cost } = finish(plausible ? clean : close, plausible);
+  const pose = whole(Object.fromEntries(dofs.filter((d) => Math.round(best[d.id] ?? 0)).map((d) => [d.id, best[d.id]])));
+  const off = Object.fromEntries(errors(pose).map((x) => [x[0], Math.round(x[1])]));
+  console.log(JSON.stringify({ pose: process.argv[2] ?? 'arabesque', kind: plausible ? 'plausible' : 'balletic', cost: +cost.toFixed(2), off, problems: c.problems(pose).map((p) => (p.kind === 'apart' ? `${p.joint} apart` : `${p.a}/${p.b}`)), angles: pose }));
 }

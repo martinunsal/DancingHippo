@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { HitMesh, Problem } from './collide';
+import { centreOfMass, outline, overhang } from './balance';
 import { Skeleton } from './kinematics';
 import { describeBone, describeSource } from './names';
 import { Panel } from './panel';
@@ -33,7 +34,7 @@ sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.normalBias = 0.006;
 Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: 1, far: 14 });
-const rim = new THREE.DirectionalLight('#cfe4f2', 0.9);
+const rim = new THREE.DirectionalLight('#e6eef2', 1.9); // bright enough that the far side reads well too
 rim.position.set(-3, 2, -4);
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.ShadowMaterial({ opacity: 0.22 }));
 floor.rotation.x = -Math.PI / 2;
@@ -54,13 +55,11 @@ function resize() {
   draw();
 }
 
-const VIEWS: Record<string, [number, number, number]> = { side: [0, 0.04, 1], front: [1, 0.04, 0], back: [-1, 0.04, 0], top: [0, 1, 0.001], quarter: [0.75, 0.32, 0.85], drawing: [0.62, 0.1, -0.85] };
+const VIEWS: Record<string, [number, number, number]> = { side: [0, 0.04, 1], front: [1, 0.04, 0], back: [-1, 0.04, 0], top: [0, 1, 0.001], quarter: [0.75, 0.32, 0.85] };
 const extent = new THREE.Box3(new THREE.Vector3(-0.5, 0, -0.4), new THREE.Vector3(2.4, 1.25, 0.4));
-function setView(name: string) {
-  const size = extent.getSize(new THREE.Vector3()), across = Math.max(size.x, size.z), half = Math.tan((camera.fov * Math.PI) / 360);
-  const lit = name === 'drawing' ? -1 : 1; // light the side the camera is on
-  sun.position.z = 3.5 * lit; rim.position.z = -4 * lit;
-  extent.getCenter(controls.target);
+function setView(name: string, room = extent) {
+  const size = room.getSize(new THREE.Vector3()), across = Math.max(size.x, size.z), half = Math.tan((camera.fov * Math.PI) / 360);
+  room.getCenter(controls.target);
   const d = Math.max((across * 0.62) / (half * camera.aspect), (Math.max(size.y, name === 'top' ? size.z : 0) * (stage.clientHeight < 480 ? 1.05 : 0.72)) / half) + across * 0.2; // small screens lose height to the captions
   camera.position.copy(controls.target).addScaledVector(new THREE.Vector3(...VIEWS[name]).normalize(), d);
   controls.update();
@@ -107,6 +106,28 @@ async function start() {
   }));
   const lows = hits.map((h) => ({ i: sk.index.get(h.name)!, p: h.position }));
   const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), q = new THREE.Quaternion();
+  // imbalance-o-meter: is the weight over the feet?
+  const meter = $<HTMLInputElement>('#weigh'), needle = $('.gauge i'), verdict = $('#verdict'), com = new THREE.Vector3();
+  const plumb = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 1, 0)]), new THREE.LineDashedMaterial({ color: '#23302f', dashSize: 0.03, gapSize: 0.02 }));
+  plumb.computeLineDistances();
+  const spot = new THREE.Mesh(new THREE.RingGeometry(0.035, 0.055, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial());
+  spot.position.y = 0.004;
+  scene.add(plumb, spot);
+  function weigh(floorY: number, lift: number) {
+    $('#meter').hidden = !meter.checked;
+    plumb.visible = spot.visible = meter.checked;
+    centreOfMass(sk, com);
+    const feet: [number, number][] = [];
+    for (const { i, p } of lows) for (let k = 0; k < p.length; k += 3) { v1.set(p[k], p[k + 1], p[k + 2]).applyMatrix4(sk.world[i]); if (v1.y < floorY + 0.025) feet.push([v1.x, v1.z]); }
+    const { far, dir } = overhang([com.x, com.z], outline(feet)), cm = Math.round(far * 100), tilt = Math.abs(dir[0]) > Math.abs(dir[1]) ? (dir[0] > 0 ? 'forwards' : 'backwards') : dir[1] > 0 ? 'to its right' : 'to its left';
+    plumb.position.set(com.x, 0, com.z); plumb.scale.y = com.y - floorY + lift;
+    spot.position.x = com.x; spot.position.z = com.z;
+    spot.material.color.set(lift || !far ? '#2f7fa8' : '#c23b2e');
+    needle.style.left = `${lift ? 0 : Math.min(100, far * 100)}%`;
+    const quip = cm < 10 ? 'Wobbly.' : cm < 25 ? 'Only cartoon physics can help.' : cm < 50 ? 'Clear the front row.' : 'Evacuate the theatre.';
+    verdict.textContent = lift ? 'Airborne. Landing is a separate problem.' : !far ? 'Balanced. The weight is over the feet.' : `Weight is ${cm} cm past the feet, toppling ${tilt}. ${quip}`;
+  }
+  meter.addEventListener('change', applyPose);
   function applyPose() {
     sk.solve(pose);
     for (const b of bones) {
@@ -119,8 +140,10 @@ async function start() {
     // measure the pose, then rest its lowest point on the floor
     extent.makeEmpty();
     for (const { i, p } of lows) for (let k = 0; k < p.length; k += 3) extent.expandByPoint(v1.set(p[k], p[k + 1], p[k + 2]).applyMatrix4(sk.world[i]));
-    hippo.position.y = -extent.min.y;
+    const floorY = extent.min.y, lift = (pose['body.lift'] ?? 0) / 100;
+    hippo.position.y = lift - floorY;
     extent.translate(hippo.position);
+    weigh(floorY, lift);
     draw();
   }
 
@@ -159,6 +182,7 @@ async function start() {
   const link = () => { const p = rig.dofs.filter((d) => pose[d.id]).map((d) => `${d.id}=${pose[d.id]}`).join('&'); return location.pathname + location.search + (p ? `#${p}` : ''); };
   function changed(first: string | null) {
     applyPose();
+    for (const { button, angles } of picks) button.setAttribute('aria-pressed', String(rig.dofs.every((d) => (pose[d.id] ?? 0) === (angles[d.id] ?? 0))));
     finished.clear(); version++;
     panel.waiting();
     for (const w of workers) w.postMessage({ type: 'pose', pose: { ...pose }, version, first } satisfies ToWorker);
@@ -172,12 +196,26 @@ async function start() {
       if (d && Number.isFinite(n)) pose[k] = Math.max(d.lo, Math.min(d.hi, n));
     }
   }
+  // ready-made poses: a label and two versions each
+  const picks: { button: HTMLButtonElement; angles: Pose }[] = [], grid = document.createElement('div');
+  grid.className = 'poses';
+  for (const p of poses as unknown as { id: string; name: string; balletic: Pose; plausible: Pose }[]) {
+    grid.append(Object.assign(document.createElement('span'), { textContent: p.name }));
+    for (const kind of ['balletic', 'plausible'] as const) {
+      const button = document.createElement('button');
+      button.textContent = kind === 'balletic' ? 'Balletic' : 'Plausible';
+      button.title = kind === 'balletic' ? 'What ballet asks for, even where bones collide' : 'The closest match found with no bones colliding';
+      button.setAttribute('aria-label', `${p.name}, ${kind}`); button.dataset.pose = `${p.id}-${kind}`;
+      button.addEventListener('click', () => take(p[kind]));
+      grid.append(button); picks.push({ button, angles: p[kind] });
+    }
+  }
+  $('#poses').append(grid);
   readLink();
   const panel = new Panel(rig, pose, changed);
   addEventListener('hashchange', () => { readLink(); panel.show(); changed(null); });
-  const take = (next: Pose, view: string) => { for (const k of Object.keys(pose)) delete pose[k]; Object.assign(pose, next); panel.show(); changed(null); setView(view); };
-  $('#reset').addEventListener('click', () => take({}, 'quarter'));
-  document.querySelectorAll<HTMLButtonElement>('[data-pose]').forEach((b) => b.addEventListener('click', () => take((poses as Record<string, Pose>)[b.dataset.pose!], 'drawing')));
+  const take = (next: Pose) => { for (const k of Object.keys(pose)) delete pose[k]; Object.assign(pose, next); panel.show(); changed(null); };
+  $('#reset').addEventListener('click', () => take({}));
   $('#copy').addEventListener('click', async (e) => {
     const b = e.currentTarget as HTMLButtonElement;
     try { await navigator.clipboard.writeText(new URL(link(), location.href).href); b.textContent = 'Copied'; } catch { b.textContent = 'Copy failed'; }
@@ -209,6 +247,6 @@ async function start() {
   label.textContent = HINT;
   document.body.dataset.bones = String(bones.length);
   changed(null);
-  setView('quarter');
+  setView('quarter', extent.clone().union(new THREE.Box3(new THREE.Vector3(-0.9, -0.15, -0.5), new THREE.Vector3(2, 2.9, 0.5)))); // leave headroom so upright poses fit without moving the camera
 }
 start().catch((e) => { console.error(e); label.textContent = 'The skeleton did not load. Reload the page to try again.'; });

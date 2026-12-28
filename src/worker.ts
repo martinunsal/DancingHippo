@@ -20,7 +20,8 @@ self.onmessage = async ({ data }: MessageEvent<ToWorker>) => {
   const joint = first?.split('.')[0];
   const mine = checker.sk.rig.dofs.filter((d, i) => d.joint !== 'body' && i % share[1] === share[0]).sort((a, b) => Number(b.joint === joint) - Number(a.joint === joint));
   for (const d of mine) {
-    const n = Math.round((d.hi - d.lo) / 5), values = Array.from({ length: n + 1 }, (_, i) => d.lo + ((d.hi - d.lo) * i) / n), blocked: boolean[] = [];
+    // the pose's own angle is always sampled, so the band and the problem list agree about it
+    const n = Math.round((d.hi - d.lo) / 5), values = [...new Set([pose[d.id] ?? 0, ...Array.from({ length: n + 1 }, (_, i) => d.lo + ((d.hi - d.lo) * i) / n)])].sort((a, b) => a - b), blocked: boolean[] = [];
     for (const v of values) {
       blocked.push(...checker.sweep(pose, d.id, [v]));
       if (blocked.length % 6 === 0) { await pause(); if (latest !== version) return; }

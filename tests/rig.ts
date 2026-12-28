@@ -1,5 +1,6 @@
 import { Vector3 } from 'three';
 import { Checker, type Problem } from '../src/collide';
+import { centreOfMass, outline, overhang } from '../src/balance';
 import { buildRig, withFeet, type Pose } from '../src/rig';
 import poses from '../src/poses.json';
 import { loadBones, loadHits } from './load';
@@ -43,14 +44,24 @@ for (const id of ['hip', 'knee', 'shoulder', 'elbow']) for (const d of rig.dofs.
   check(`${d.id} mirrors ${l}`, near, near ? '' : `${JSON.stringify(bands[d.id])} vs ${JSON.stringify(bands[l])}`);
 }
 // the ready-made poses
-for (const [name, pose] of Object.entries(poses as Record<string, Pose>)) {
-  const p = c.problems(pose);
-  if (name === 'honest') check('the honest arabesque has no problems', p.length === 0, say(p)); else console.log(`     ${name}:`, say(p));
+for (const set of poses as unknown as { name: string; on: string[]; balletic: Pose; plausible: Pose }[]) for (const kind of ['balletic', 'plausible'] as const) {
+  const name = `${set.name} (${kind})`, pose = set[kind], p = c.problems(pose);
+  if (kind === 'plausible') check(`${name} has no problems`, p.length === 0, say(p)); else console.log(`     ${name}:`, say(p));
   check(`${name}: every slider value exists and is in range`, Object.entries(pose).every(([k, v]) => { const d = rig.dofs.find((x) => x.id === k); return d && v >= d.lo && v <= d.hi; }));
+  if (!set.on.length) { check(`${name} is in the air`, pose['body.lift'] > 0); continue; }
   c.sk.solve(pose);
   const low = new Map<string, number>(), v = new Vector3();
   for (const h of hits) { const m = c.sk.world[c.sk.index.get(h.name)!]; let y = Infinity; for (let i = 0; i < h.position.length; i += 3) y = Math.min(y, v.set(h.position[i], h.position[i + 1], h.position[i + 2]).applyMatrix4(m).y); low.set(h.name, y); }
-  const stands = (n: string) => /^hind_.*_R$/.test(n), foot = Math.min(...[...low].filter(([n]) => stands(n)).map((x) => x[1])), rest = Math.min(...[...low].filter(([n]) => !stands(n)).map((x) => x[1]));
-  check(`${name}: only the right hind foot is on the floor`, rest - foot > 0.05, (rest - foot).toFixed(3));
+  const stands = (n: string) => set.on.some((x) => n.startsWith('hind_') && n.endsWith(`_${x}`)), foot = Math.max(...set.on.map((x) => Math.min(...[...low].filter(([n]) => n.startsWith('hind_') && n.endsWith(`_${x}`)).map((y) => y[1])))), rest = Math.min(...[...low].filter(([n]) => !stands(n)).map((x) => x[1]));
+  check(`${name}: only the standing feet are on the floor`, rest - foot > 0.05, (rest - foot).toFixed(3));
 }
+// imbalance-o-meter
+const square: [number, number][] = [[0, 0], [1, 0], [1, 1], [0, 1], [0.5, 0.5]], hull = outline(square);
+check('outline drops inner points', hull.length === 4);
+check('a point inside is balanced', overhang([0.5, 0.2], hull).far === 0);
+check('a point outside is measured', Math.abs(overhang([1.3, 0.5], hull).far - 0.3) < 1e-9);
+c.sk.solve({});
+const com = centreOfMass(c.sk), toe = (s: string) => where({}, `${s}_toe3_phalanx3_R`).x;
+const front = (com.x - toe('hind')) / (toe('fore') - toe('hind'));
+check('standing: front legs carry a bit over half the weight', front > 0.5 && front < 0.7, front.toFixed(2));
 if (failed) { console.log(`${failed} failed`); process.exit(1); }

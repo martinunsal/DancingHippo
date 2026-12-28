@@ -6,7 +6,7 @@ import hinges from './hinges.json';
  */
 export type V3 = [number, number, number];
 export interface Part { node: string; axis: V3; k: number }
-export interface Dof { id: string; joint: string; label: string; lo: number; hi: number; ends: [string, string]; parts: Part[] }
+export interface Dof { id: string; joint: string; label: string; lo: number; hi: number; ends: [string, string]; parts: Part[]; unit?: string }
 export interface Joint { id: string; label: string; group: string; note?: string; socket?: { on: string; ball: string } }
 export interface BoneInfo { name: string; parent: string | null; rest: V3 } // rest = standing position in the world
 
@@ -43,6 +43,8 @@ export function buildRig(bones: BoneInfo[]) {
   joints.push({ id: 'body', label: 'Whole body', group: 'Body' });
   dof('body', 'pitch', 'Tip', -120, 120, ['nose down', 'nose up'], [{ node: 'pelvis', axis: Z, k: 1 }]);
   dof('body', 'roll', 'Roll', -180, 180, ['left', 'right'], [{ node: 'pelvis', axis: X, k: 1 }]);
+
+  dofs.push({ id: 'body.lift', joint: 'body', label: 'Jump', lo: 0, hi: 120, ends: ['floor', 'high'], parts: [], unit: ' cm' }); // moves the whole hippo, not a joint
 
   const chain = (id: string, label: string, nodes: string[], bend: number, side: number, twist: number, note?: string) => {
     joints.push({ id, label, group: 'Spine', note });

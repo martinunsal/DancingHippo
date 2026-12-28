@@ -40,9 +40,9 @@ export class Panel {
   show() {
     for (const { row, input, out, dof, red } of this.rows.values()) {
       const v = this.pose[dof.id] ?? 0, bad = red.some(([a, b]) => v >= a && v <= b);
-      input.value = String(v); out.value = `${Math.round(v)}°`;
+      input.value = String(v); out.value = `${Math.round(v)}${dof.unit ?? '°'}`;
       row.classList.toggle('bad', bad);
-      input.setAttribute('aria-valuetext', `${Math.round(v)} degrees${bad ? ', in the red' : ''}`);
+      input.setAttribute('aria-valuetext', `${Math.round(v)}${dof.unit ?? ' degrees'}${bad ? ', in the red' : ''}`);
     }
     for (const [name, g] of this.groups) {
       const n = this.rig.joints.filter((j) => j.group === name).flatMap((j) => this.rig.dofs.filter((d) => d.joint === j.id)).filter((d) => this.rows.get(d.id)!.row.classList.contains('bad')).length;

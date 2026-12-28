@@ -19,12 +19,17 @@
   <footer>Scans: <a href="https://sketchfab.com/LapworthMuseum">Lapworth Museum of Geology</a> (Jack Mayer Wood, CC BY-NC). Front feet: <a href="https://sketchfab.com/3d-models/hippopotamus-forefoot-8808ef8a6022451b9ac92a4b4f0a0f5f">University of Dundee Museum Collections</a> (Courtney Wong, CC BY)</footer>
 </main>
 <aside aria-label="Pose">
-  <div id="top">
+  <div id="poses">
     <div class="row"><button id="reset">Stand</button><button id="copy">Copy pose link</button></div>
-    <div class="row" role="group" aria-label="Arabesque"><span>Arabesque</span><button data-pose="drawn" title="Matches the drawing, even where bones collide">As drawn</button><button data-pose="honest" title="The closest match found with no bones colliding">Honest</button></div>
+  </div>
+  <div id="top">
     <div id="status" role="status"></div>
     <p class="key"><i class="blue"></i>bones allow it <i class="red"></i>bones collide or the joint comes apart</p>
     <p class="fine">Muscles and ligaments would stop a real hippo sooner. Red zones shift as you pose.</p>
+  </div>
+  <div id="balance">
+    <label><input type="checkbox" id="weigh" checked> Imbalance-o-meter</label>
+    <div id="meter"><div class="gauge"><i></i></div><p id="verdict"></p><p class="fine">A rough guess at where the weight sits, until the hippo has a body.</p></div>
   </div>
   <div id="joints"></div>
 </aside>
