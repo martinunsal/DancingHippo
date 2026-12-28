@@ -10,11 +10,11 @@ self.onmessage = async ({ data }: MessageEvent<ToBody>) => {
   if (data.type === 'init') { sk = new Skeleton(data.bones, data.rig); return; }
   const { pose, floor, version } = data;
   latest = version;
-  for (const [delay, step] of [[0, 0.035], [150, 0.02]]) { // a quick coarse skin while sliders move, then a finer one
+  for (const [delay, step] of [[0, 0.03], [120, 0.0125]]) { // a quick coarse skin while sliders move, then a finer one
     await wait(delay);
     if (latest !== version) return;
     sk.solve(pose);
-    const { position, index } = growSkin(sk, floor, step);
-    self.postMessage({ version, position, index, fine: step === 0.02 }, { transfer: [position.buffer, index.buffer] });
+    const skin = growSkin(sk, floor, step, step < 0.02);
+    self.postMessage({ version, ...skin, fine: step < 0.02 }, { transfer: Object.values(skin).map((a) => a.buffer) });
   }
 };

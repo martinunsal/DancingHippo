@@ -4,6 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { HitMesh, Problem } from './collide';
 import type { ToBody } from './body-worker';
 import { weighUp } from './balance';
+import { EYES } from './body';
 import { Skeleton } from './kinematics';
 import { describeBone, describeSource } from './names';
 import { Panel } from './panel';
@@ -68,12 +69,34 @@ function setView(name: string, room = extent) {
 }
 document.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view!)));
 controls.addEventListener('change', draw);
+if (import.meta.env.DEV) Object.assign(window, { stage: { camera, controls } }); // lets test scripts aim the camera
 new ResizeObserver(resize).observe(stage);
 resize();
 setView('quarter');
 
 type BoneMesh = THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
 const triangles = (g: THREE.BufferGeometry): Pick<HitMesh, 'position' | 'index'> => ({ position: Float32Array.from(g.getAttribute('position').array), index: Uint32Array.from(g.index!.array) });
+
+/** Give the skin fine creases. They are pinned to where the flesh sits when standing, so they stay put as it moves. */
+function clothe(m: THREE.MeshStandardMaterial) {
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 rest; varying vec3 vRest;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = rest;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 vRest;
+      float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+      float noise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y), mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z); }
+      float hide(vec3 p) { // wandering wrinkles that mostly run up and down, over a finer grain
+        vec3 q = p + 0.03 * vec3(noise(p * 14.0), noise(p * 14.0 + 9.0), noise(p * 14.0 + 21.0));
+        float a = 1.0 - abs(2.0 * noise(q * vec3(120.0, 34.0, 52.0)) - 1.0), b = 1.0 - abs(2.0 * noise(q * vec3(60.0, 150.0, 60.0) + 31.0) - 1.0);
+        float patchy = smoothstep(0.3, 0.75, noise(p * 6.0));
+        return -0.0009 * patchy * smoothstep(0.6, 1.0, a) - 0.0003 * smoothstep(0.7, 1.0, b) + 0.0003 * noise(p * 260.0); }`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      { vec3 px = dFdx(vViewPosition), py = dFdy(vViewPosition); float fade = 1.0 - smoothstep(0.002, 0.008, length(fwidth(vRest)));
+        float h = hide(vRest), hx = dFdx(h), hy = dFdy(h); vec3 a = cross(py, normal), b = cross(normal, px); float det = dot(px, a);
+        normal = normalize(abs(det) * normal + fade * sign(det) * (hx * a + hy * b)); }`);
+  };
+}
 
 async function start() {
   const loader = new GLTFLoader();
@@ -100,18 +123,43 @@ async function start() {
   const at = (n: string) => sk.world[sk.index.get(n)!];
 
   // the body: worked out in the background, drawn over the bones
-  const flesh = new THREE.MeshStandardMaterial({ color: '#8d7f8a', roughness: 0.6, transparent: true });
+  const flesh = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, transparent: true });
   const skin = new THREE.Mesh(new THREE.BufferGeometry(), flesh), mask = new THREE.Mesh(skin.geometry, new THREE.MeshBasicMaterial({ colorWrite: false }));
   mask.renderOrder = 1; skin.renderOrder = 2; // the mask hides the far side of the skin, so only the near side tints the bones
   skin.castShadow = true;
   hippo.add(mask, skin);
+  if (import.meta.env.DEV) Object.assign((window as unknown as { stage: object }).stage, { wanted: () => bodyVersion });
+  clothe(flesh);
+  // eyes and toenails ride on the bones
+  const extras: { mesh: THREE.Mesh; bone: string; offset: THREE.Matrix4 }[] = [];
+  const attach = (mesh: THREE.Mesh, bone: string, offset: THREE.Matrix4) => { mesh.matrixAutoUpdate = false; mesh.castShadow = true; mesh.renderOrder = 2; hippo.add(mesh); extras.push({ mesh, bone, offset }); };
+  const wet = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.08, transparent: true }), horn = new THREE.MeshStandardMaterial({ color: '#3a302c', roughness: 0.5, transparent: true });
+  const resting = (n: string) => new THREE.Vector3(...all.find((b) => b.name === n)!.rest);
+  const eyeball = (s: number) => { // coloured by angle from where the eye looks: pupil, amber iris, dark rim, off-white
+    const g = new THREE.SphereGeometry(EYES.radius, 48, 90), p = g.getAttribute('position'), c = new THREE.Color(), tones: number[] = [];
+    for (let i = 0; i < p.count; i++) { const a = 90 - Math.asin(p.getY(i) / EYES.radius) * 57.3; c.set(a < 11 ? '#0b0706' : a < 23 ? '#7a4a1e' : a < 27 ? '#1d110b' : '#a08c7e'); tones.push(c.r, c.g, c.b); }
+    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0.75, 0.02, s).normalize()));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(tones, 3)); return g;
+  };
+  const lids = new THREE.MeshStandardMaterial({ color: new THREE.Color(0.29, 0.175, 0.155), roughness: 0.55, transparent: true, side: THREE.DoubleSide });
+  for (const s of [1, -1]) {
+    const seat = new THREE.Matrix4().setPosition(new THREE.Vector3(EYES.at[0], EYES.at[1], s * EYES.at[2]).sub(resting('skull')));
+    attach(new THREE.Mesh(eyeball(s), wet), 'skull', seat);
+    for (const [up, cover, r] of [[1, 68, 1.12], [-1, 58, 1.09]]) { // an upper and a lower lid, each a cap over the eyeball
+      const lid = new THREE.SphereGeometry(EYES.radius * r, 40, 20, 0, Math.PI * 2, 0, (cover * Math.PI) / 180).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(up > 0 ? -0.12 : 0.05, up, 0).normalize()));
+      attach(new THREE.Mesh(lid, lids), 'skull', seat);
+    }
+  }
+  const nail = new THREE.SphereGeometry(1, 20, 14).scale(0.02, 0.019, 0.021);
+  for (const b of all) if (/toe\d_phalanx3_/.test(b.name)) attach(new THREE.Mesh(nail, horn), b.name, new THREE.Matrix4().setPosition(0.04, Math.max(b.rest[1], 0.026) - b.rest[1] + 0.001, 0));
   let look = 'see-through', bodyVersion = 0;
   const bodyWorker = new Worker(new URL('./body-worker.ts', import.meta.url), { type: 'module' });
   bodyWorker.postMessage({ type: 'init', bones: all, rig } satisfies ToBody);
   bodyWorker.onmessage = ({ data }) => {
     if (data.version !== bodyVersion) return;
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(data.position, 3)); g.setIndex(new THREE.BufferAttribute(data.index, 1)); g.computeVertexNormals();
+    for (const k of ['position', 'normal', 'color', 'rest']) g.setAttribute(k, new THREE.BufferAttribute(data[k], 3));
+    g.setIndex(new THREE.BufferAttribute(data.index, 1));
     skin.geometry.dispose(); skin.geometry = mask.geometry = g;
     if (data.fine) document.body.dataset.skin = String(data.version);
     draw();
@@ -120,7 +168,8 @@ async function start() {
   function dress() {
     looks.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.look === look)));
     skin.visible = mask.visible = look !== 'bones';
-    flesh.opacity = look === 'solid' ? 1 : 0.42;
+    for (const x of extras) x.mesh.visible = skin.visible;
+    for (const x of [flesh, wet, horn, lids]) x.opacity = look === 'solid' ? 1 : 0.42;
     draw();
   }
   looks.forEach((b) => b.addEventListener('click', () => { look = b.dataset.look!; dress(); }));
@@ -163,6 +212,7 @@ async function start() {
       const s = v2.length() / c.tip.length();
       b.matrix.compose(v1, q.setFromUnitVectors(c.tip.clone().normalize(), v2.normalize()), new THREE.Vector3(s, s, s));
     }
+    for (const x of extras) x.mesh.matrix.multiplyMatrices(at(x.bone), x.offset);
     // measure the pose, then rest its lowest point on the floor
     extent.makeEmpty();
     for (const { i, p } of lows) for (let k = 0; k < p.length; k += 3) extent.expandByPoint(v1.set(p[k], p[k + 1], p[k + 2]).applyMatrix4(sk.world[i]));

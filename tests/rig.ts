@@ -61,7 +61,7 @@ for (const set of poses as unknown as { name: string; on: string[]; lying?: bool
 // the body
 c.sk.solve({});
 {
-  const t = performance.now(), { position, index } = growSkin(c.sk, 0), ms = performance.now() - t, edges = new Map<number, number>(), n = position.length / 3;
+  const t = performance.now(), { position, index } = growSkin(c.sk, 0, 0.0125, false), ms = performance.now() - t, edges = new Map<number, number>(), n = position.length / 3;
   for (let i = 0; i < index.length; i += 3) for (let k = 0; k < 3; k++) { const a = index[i + k], b = index[i + ((k + 1) % 3)]; edges.set(a * n + b, (edges.get(a * n + b) ?? 0) + 1); }
   let volume = 0; const p = (i: number) => new Vector3().fromArray(position, 3 * i);
   for (let i = 0; i < index.length; i += 3) volume += p(index[i]).dot(p(index[i + 1]).cross(p(index[i + 2]))) / 6;

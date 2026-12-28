@@ -35,10 +35,12 @@ The *Fantasia* poses are matched to angles read by eye from single frames, so de
 Choosing a *Fantasia* pose shows its frame beside the hippo. These are eight reduced-size stills from *Fantasia* (1940), © Disney, in `public/frames/`. They are included for comparison and commentary in a non-commercial, educational project, are not covered by any licence given here, and imply no endorsement by Disney.
 
 ## Imbalance-o-meter
-Shows how far the hippo's weight lies outside its feet. `npm run balance` tips and rolls each plausible pose until the weight is over the feet, bending the standing ankle where that keeps the sole flat. The balletic poses make no attempt to balance. The weight comes from the rough body below, taking flesh as equally heavy throughout, so lungs and dense bone are ignored.
+Shows how far the hippo's weight lies outside its feet. `npm run balance` tips and rolls each plausible pose until the weight is over the feet, bending the standing ankle where that keeps the sole flat. The balletic poses make no attempt to balance. The weight comes from the body below, taking flesh as equally heavy throughout, so lungs and dense bone are ignored.
 
 ## The body
-A first rough body: blobs of flesh fixed to the bones and melted into one skin (`src/body.ts`). The skin is grown afresh for each pose, because stretching a standing skin over these poses tore it at the armpits and groin. The shape was judged by eye. The body does not limit the pose: only bones count for the red zones, so flesh may pass through flesh.
+The skin is grown afresh for each pose (`src/body.ts`), because stretching one skin over these poses tore it at the armpits and groin. Each part (trunk, head, legs, tail) is a set of rounded shapes fixed to the bones. A part joins its neighbour softly only around its own joint. Anywhere else two parts meet, they press together and leave a crease, so an arm resting on the belly still looks like an arm. The face and feet are grown at a finer grain than the rest. A quick draft appears first and sharpens after about a second.
+
+Skin folds, toes, nails, eyes, colour and wrinkles are shaped by eye from photographs of living hippos, around a juvenile's bones. She is meant to be a slightly storybook hippo, not an anatomical reference. The body does not limit the pose: only bones count for the red zones, so flesh may pass through flesh, and pressed flesh does not bulge.
 
 ## What is real and what is modelled
 | Source | Bones |
