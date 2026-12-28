@@ -1,5 +1,6 @@
 #!/bin/sh
-# Download the Lapworth Museum scans from Zenodo (about 350 MB) and simplify them into data/low.
+# Download the Lapworth Museum scans from Zenodo (about 350 MB) and simplify all scans into data/low.
+# forefoot.glb, atlas.glb and axis.glb need a Sketchfab login: see README.md.
 set -e
 cd "$(dirname "$0")/.."; mkdir -p data/raw data/low
 while read -r name record file; do
@@ -16,3 +17,11 @@ humerus 10296822 4e3a2b4ec27e40ff912d1cd21f321af9
 radulna 10235152 22fc3b4f06314db3b462d96b99183143
 skull 10326706 2e90e06b3d5547e0aec53bf600012a26
 LIST
+for name in atlas axis; do
+  [ -s "data/raw/$name.glb" ] || { echo "missing data/raw/$name.glb (see README.md)"; exit 1; }
+  blender -b --factory-startup -P tools/prepare_scan.py -- "data/raw/$name.glb" "data/low/$name.glb" > /dev/null
+  echo "ready: $name"
+done
+[ -s data/raw/forefoot.glb ] || { echo "missing data/raw/forefoot.glb (see README.md)"; exit 1; }
+blender -b --factory-startup -P tools/prepare_foot.py -- data/raw/forefoot.glb data/low/forefoot.glb > /dev/null
+echo "ready: forefoot"

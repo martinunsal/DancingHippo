@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { describeBone } from './names';
+import { describeBone, describeSource } from './names';
 
 // World: +X is the hippo's forward, +Y up, +Z its right. Units are metres.
 const BONE = new THREE.Color('#e6dcc4'), MODELLED = new THREE.Color('#6fa3c4');
@@ -84,8 +84,7 @@ function identify(e: PointerEvent) {
   label.textContent = hit ? describeBone(hit.name) : HINT;
   if (hit) {
     const note = document.createElement('span');
-    const s = String(hit.userData.source);
-    note.textContent = s === 'scan' ? '  real scan' : s.startsWith('scan') ? '  real scan, mirrored' : '  modelled';
+    note.textContent = '  ' + describeSource(String(hit.userData.source));
     label.append(note);
   }
   paint();

@@ -20,5 +20,5 @@ a { color: inherit; }
   header { top: 14px; left: 16px; }
   #controls { top: 68px; left: 16px; right: 16px; align-items: flex-start; }
   button { padding: 7px 9px; }
-  #bone { left: 16px; bottom: 44px; } footer { left: 16px; right: 16px; bottom: 14px; }
+  #bone { left: 16px; bottom: 76px; } footer { left: 16px; right: 16px; bottom: 14px; }
 }
