@@ -5,6 +5,7 @@ import type { HitMesh, Problem } from './collide';
 import { Skeleton } from './kinematics';
 import { describeBone, describeSource } from './names';
 import { Panel } from './panel';
+import poses from './poses.json';
 import { buildRig, withFeet, type BoneInfo, type Pose, type Rig, type V3 } from './rig';
 import type { ToWorker } from './worker';
 
@@ -53,12 +54,14 @@ function resize() {
   draw();
 }
 
-const VIEWS: Record<string, [number, number, number]> = { side: [0, 0.04, 1], front: [1, 0.04, 0], back: [-1, 0.04, 0], top: [0, 1, 0.001], quarter: [0.75, 0.32, 0.85] };
+const VIEWS: Record<string, [number, number, number]> = { side: [0, 0.04, 1], front: [1, 0.04, 0], back: [-1, 0.04, 0], top: [0, 1, 0.001], quarter: [0.75, 0.32, 0.85], drawing: [0.62, 0.1, -0.85] };
 const extent = new THREE.Box3(new THREE.Vector3(-0.5, 0, -0.4), new THREE.Vector3(2.4, 1.25, 0.4));
 function setView(name: string) {
   const size = extent.getSize(new THREE.Vector3()), across = Math.max(size.x, size.z), half = Math.tan((camera.fov * Math.PI) / 360);
+  const lit = name === 'drawing' ? -1 : 1; // light the side the camera is on
+  sun.position.z = 3.5 * lit; rim.position.z = -4 * lit;
   extent.getCenter(controls.target);
-  const d = Math.max((across * 0.62) / (half * camera.aspect), (Math.max(size.y, name === 'top' ? size.z : 0) * 0.72) / half) + across * 0.2;
+  const d = Math.max((across * 0.62) / (half * camera.aspect), (Math.max(size.y, name === 'top' ? size.z : 0) * (stage.clientHeight < 480 ? 1.05 : 0.72)) / half) + across * 0.2; // small screens lose height to the captions
   camera.position.copy(controls.target).addScaledVector(new THREE.Vector3(...VIEWS[name]).normalize(), d);
   controls.update();
   draw();
@@ -172,7 +175,9 @@ async function start() {
   readLink();
   const panel = new Panel(rig, pose, changed);
   addEventListener('hashchange', () => { readLink(); panel.show(); changed(null); });
-  $('#reset').addEventListener('click', () => { for (const k of Object.keys(pose)) delete pose[k]; panel.show(); changed(null); });
+  const take = (next: Pose, view: string) => { for (const k of Object.keys(pose)) delete pose[k]; Object.assign(pose, next); panel.show(); changed(null); setView(view); };
+  $('#reset').addEventListener('click', () => take({}, 'quarter'));
+  document.querySelectorAll<HTMLButtonElement>('[data-pose]').forEach((b) => b.addEventListener('click', () => take((poses as Record<string, Pose>)[b.dataset.pose!], 'drawing')));
   $('#copy').addEventListener('click', async (e) => {
     const b = e.currentTarget as HTMLButtonElement;
     try { await navigator.clipboard.writeText(new URL(link(), location.href).href); b.textContent = 'Copied'; } catch { b.textContent = 'Copy failed'; }

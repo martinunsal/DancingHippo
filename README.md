@@ -2,7 +2,7 @@
 
 What would a real hippo's skeleton have to do to dance the ballet in *Fantasia*?
 
-A browser tool built around an anatomically grounded hippo skeleton. Every joint has sliders, and each slider shows where the bones themselves would stop it. Next: the arabesque.
+A browser tool built around an anatomically grounded hippo skeleton. Every joint has sliders, and each slider shows where the bones themselves would stop it. The first ballet pose is the arabesque.
 
 ## Run it
     npm install
@@ -19,6 +19,14 @@ How it is worked out: collisions are tested on simplified copies of the bones, s
 The pose is stored in the page address, so a copied link reopens it. Click a bone to find its sliders.
 
     npm test    # checks the joints and their limits
+
+## The arabesque
+There are two versions, both matched to angles read by eye from one drawing:
+
+- **As drawn** gets as close to the drawing as it can, even where bones collide.
+- **Honest** is the closest match found with no bones colliding and no joint coming apart. It is the best of several random searches, so a closer one may exist.
+
+`npm run fit [seed]` runs the search and prints both poses; the chosen ones are in `src/poses.json`. The search discourages twisting the spine and sliding the shoulder blades, because no bone stops either one. Balance is not checked yet.
 
 ## What is real and what is modelled
 | Source | Bones |

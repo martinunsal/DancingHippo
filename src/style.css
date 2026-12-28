@@ -19,6 +19,9 @@ a { color: inherit; }
 aside { background: var(--panel); border-left: 1px solid var(--line); overflow-y: auto; }
 #top { position: sticky; top: 0; z-index: 2; background: var(--panel); border-bottom: 1px solid var(--line); padding: 16px 18px 12px; }
 .row button { flex: 1; }
+.row + .row { margin-top: 8px; }
+.row span { padding: 7px 12px; color: var(--soft); }
+.row span + button { border-left: 1px solid var(--line); }
 #status { margin-top: 12px; min-height: 4.3em; }
 #status strong { display: block; }
 #status.bad strong { color: var(--red-ink); }

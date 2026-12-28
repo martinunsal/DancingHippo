@@ -1,9 +1,10 @@
 import { Vector3 } from 'three';
 import { Checker, type Problem } from '../src/collide';
 import { buildRig, withFeet, type Pose } from '../src/rig';
+import poses from '../src/poses.json';
 import { loadBones, loadHits } from './load';
 
-const bones = withFeet(loadBones()), rig = buildRig(bones), c = new Checker(bones, rig, loadHits());
+const bones = withFeet(loadBones()), rig = buildRig(bones), hits = loadHits(), c = new Checker(bones, rig, hits);
 let failed = 0;
 const check = (what: string, ok: boolean, info = '') => { if (!ok) failed++; console.log(ok ? 'ok  ' : 'FAIL', what, info); };
 const where = (pose: Pose, bone: string) => { c.sk.solve(pose); return new Vector3().setFromMatrixPosition(c.sk.world[c.sk.index.get(bone)!]); };
@@ -40,5 +41,16 @@ console.log(`     all bands in ${((performance.now() - t0) / 1000).toFixed(1)} s
 for (const id of ['hip', 'knee', 'shoulder', 'elbow']) for (const d of rig.dofs.filter((d) => d.joint === `${id}R`)) {
   const l = d.id.replace('R.', 'L.'), near = JSON.stringify(bands[d.id]) === JSON.stringify(bands[l]) || (bands[d.id].length === bands[l].length && bands[d.id].every((r, i) => Math.abs(r[0] - bands[l][i][0]) <= 10 && Math.abs(r[1] - bands[l][i][1]) <= 10));
   check(`${d.id} mirrors ${l}`, near, near ? '' : `${JSON.stringify(bands[d.id])} vs ${JSON.stringify(bands[l])}`);
+}
+// the ready-made poses
+for (const [name, pose] of Object.entries(poses as Record<string, Pose>)) {
+  const p = c.problems(pose);
+  if (name === 'honest') check('the honest arabesque has no problems', p.length === 0, say(p)); else console.log(`     ${name}:`, say(p));
+  check(`${name}: every slider value exists and is in range`, Object.entries(pose).every(([k, v]) => { const d = rig.dofs.find((x) => x.id === k); return d && v >= d.lo && v <= d.hi; }));
+  c.sk.solve(pose);
+  const low = new Map<string, number>(), v = new Vector3();
+  for (const h of hits) { const m = c.sk.world[c.sk.index.get(h.name)!]; let y = Infinity; for (let i = 0; i < h.position.length; i += 3) y = Math.min(y, v.set(h.position[i], h.position[i + 1], h.position[i + 2]).applyMatrix4(m).y); low.set(h.name, y); }
+  const stands = (n: string) => /^hind_.*_R$/.test(n), foot = Math.min(...[...low].filter(([n]) => stands(n)).map((x) => x[1])), rest = Math.min(...[...low].filter(([n]) => !stands(n)).map((x) => x[1]));
+  check(`${name}: only the right hind foot is on the floor`, rest - foot > 0.05, (rest - foot).toFixed(3));
 }
 if (failed) { console.log(`${failed} failed`); process.exit(1); }
