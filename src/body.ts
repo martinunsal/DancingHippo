@@ -1,4 +1,4 @@
-import { Matrix4, Vector3 } from 'three';
+import { Matrix4, Quaternion, Vector3 } from 'three';
 import { Skeleton } from './kinematics';
 
 /**
@@ -30,7 +30,7 @@ const HEAD: Part = {
     ['skull', [1.83, 0.88, 0.13], 0.135, [2.0, 0.87, 0.125], 0.1], ['skull', [1.85, 1.0, 0.13], 0.1, [2.02, 1.02, 0.14], 0.065], ['skull', [1.95, 0.8, 0.12], 0.09, [2.25, 0.78, 0.12], 0.08], ['skull', [2.36, 0.772, 0.06], 0.07], ['skull', [2.12, 0.93, 0.08], 0.085, [2.28, 0.92, 0.14], 0.105],
     ['skull', [2.34, 0.91, 0.145], 0.112], ['skull', [2.27, 0.875, 0.175], 0.08, [2.37, 0.86, 0.14], 0.08], ['skull', [2.385, 1.0, 0.08], 0.05],
     ['skull', [1.99, 1.07, 0.125], 0.075], ['skull', [2.0, 1.108, 0.138], 0.05], ['skull', [1.94, 1.1, 0.108], 0.085],
-    ['skull', [1.8, 1.12, 0.14], 0.04, [1.79, 1.215, 0.185], 0.046, [[0.68, 0.1, 0.72], 0.42]],
+    ['skull', [1.81, 1.1, 0.135], 0.034, [1.805, 1.165, 0.165], 0.026], ['skull', [1.8, 1.19, 0.175], 0.044, [1.796, 1.22, 0.188], 0.043, [[0.75, 0.05, 0.66], 0.5]],
   ],
 };
 const ARM: Part = {
@@ -50,7 +50,7 @@ const LEG: Part = {
 };
 
 /** Shallow grooves cut into a part. `at` gives the distance from the groove's line in the standing pose; `gate` says where it applies. */
-interface Groove { part: string; bone: string; depth: number; width: number; reach: [P, number]; at: (x: number, y: number, z: number) => number; gate?: (x: number, y: number, z: number) => number }
+interface Groove { part: string; bone: string; depth: number; width: number; reach: [P, number]; at: (x: number, y: number, z: number) => number; gate?: (x: number, y: number, z: number) => number; lips?: boolean }
 const step01 = (a: number, b: number, x: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const plane = (o: P, n: P) => { const l = Math.hypot(...n); return (x: number, y: number, z: number) => ((x - o[0]) * n[0] + (y - o[1]) * n[1] + (z - o[2]) * n[2]) / l; };
 const EYE: P = [2.012, 1.112, 0.172];
@@ -63,15 +63,20 @@ const GROOVES: Groove[] = [
   { part: 'arm', bone: 'radius_ulna_R', depth: 0.0045, width: 0.016, reach: [[1.13, 0.27, 0.23], 0.13], at: plane([1.13, 0.265, 0.23], [0.1, 1, 0]) },
   { part: 'leg', bone: 'tibia_fibula_R', depth: 0.0045, width: 0.016, reach: [[0.07, 0.28, 0.22], 0.14], at: plane([0.07, 0.275, 0.22], [0.25, 1, 0]) },
 ];
+/** Optional touches, so that they can be compared. `bulge`: flesh swells beside a place where it is pressed. `rolls`: skin gathers on the inside of a bend. */
+export interface Touches { bulge: boolean; rolls: boolean }
+const PLAIN: Touches = { bulge: false, rolls: false };
+/** Where the trunk can gather into rolls: a vertebra, and its neighbours used to measure the bend. */
+const STATIONS: [bone: string, before: string, after: string][] = [['L3', 'pelvis', 'L1'], ['T14', 'L1', 'T11'], ['T10', 'T12', 'T7'], ['T5', 'T7', 'T2']];
 /** Hollows: small rounded shapes scooped out of the head. */
 const HOLLOWS: Shape[] = [
   ['skull', [2.41, 1.048, 0.085], 0.016, [2.375, 1.0, 0.075], 0.012, [[0.3, 0, 1], 0.65]],
-  ['skull', [1.812, 1.165, 0.172], 0.026, [1.803, 1.218, 0.199], 0.033, [[0.68, 0.1, 0.72], 0.42]],
+  ['skull', [1.822, 1.172, 0.188], 0.022, [1.815, 1.222, 0.206], 0.035, [[0.75, 0.05, 0.66], 0.6]],
 ];
 
 const W = 14; // numbers kept per shape
 interface Built { name: string; melt: number; from: number; to: number; joint: { bone: number; at: Vector3; near: number; far: number; soft: number } | null; grooves: { g: Groove; bone: number; left: boolean }[] }
-interface Plan { bone: Int32Array; rest: Float32Array; parts: Built[]; hollow: [number, number]; count: number }
+interface Plan { bone: Int32Array; rest: Float32Array; parts: Built[]; hollow: [number, number]; count: number; standing?: Float32Array }
 const plans = new WeakMap<Skeleton, Plan>();
 
 /** Lay out every shape once per skeleton. */
@@ -106,7 +111,7 @@ function plan(sk: Skeleton): Plan {
   build({ name: 'tail', melt: 0.014, joint: { bone: 'pelvis', at: [-0.14, 0.99, 0], near: 0.1, far: 0.2, soft: 0.05 }, shapes: Array.from({ length: 13 }, (_, i): Shape => [`Ca${i + 1}`, at(`Ca${i + 1}`), 0.062 - 0.003 * i, at(`Ca${i + 2}`), 0.059 - 0.003 * i, [[0, 0, 1], 0.8]]) }, false);
   const h = bone.length;
   for (const s of HOLLOWS) { add(s, false); add(s, true); }
-  const out = { bone: Int32Array.from(bone), rest: Float32Array.from(rest), parts, hollow: [h, bone.length] as [number, number], count: bone.length };
+  const out: Plan = { bone: Int32Array.from(bone), rest: Float32Array.from(rest), parts, hollow: [h, bone.length] as [number, number], count: bone.length };
   plans.set(sk, out);
   return out;
 }
@@ -125,7 +130,8 @@ class Flesh {
   crease = 0; // 1 deep in a crease between two parts
   trunk = 1; head = 0; // how much of the last point's flesh belongs to each
   main = 0; // the part the last point belongs to
-  constructor(readonly sk: Skeleton) {
+  private readonly press: Float32Array; // how hard each part is pushed into the ones before it, as the height of the swelling
+  constructor(readonly sk: Skeleton, touches = PLAIN) {
     const p = (this.plan = plan(sk)), r = p.rest, s = (this.s = new Float32Array(p.count * W)), v = this.v;
     for (let i = 0; i < p.count; i++) {
       const m = sk.world[p.bone[i]], o = sk.bones[p.bone[i]].rest, k = i * W;
@@ -137,8 +143,33 @@ class Flesh {
     this.inverse = sk.world.map((m) => m.clone().invert());
     this.joints = p.parts.map((q) => (q.joint ? this.carry(q.joint.bone, q.joint.at) : null));
     this.spots = p.parts.map((q) => q.grooves.map(({ g, bone, left }) => ({ g, left, inv: new Matrix4().makeTranslation(...sk.bones[bone].rest).multiply(this.inverse[bone]), at: this.carry(bone, left ? [g.reach[0][0], g.reach[0][1], -g.reach[0][2]] : g.reach[0]), r: g.reach[1] })));
-    this.near = new Int32Array(p.count); this.ends = new Int32Array(p.parts.length + 1); this.dist = new Float32Array(p.count); this.level = new Float32Array(p.parts.length).fill(9);
+    this.near = new Int32Array(p.count); this.ends = new Int32Array(p.parts.length + 1); this.dist = new Float32Array(p.count); this.level = new Float32Array(p.parts.length).fill(9); this.press = new Float32Array(p.parts.length);
+    if (touches.rolls) for (const [bone, before, after] of STATIONS) {
+      const i = sk.index.get(bone)!, a = sk.index.get(before)!, b = sk.index.get(after)!, o = sk.bones[i].rest, gap = sk.bones[b].rest[0] - sk.bones[a].rest[0];
+      const turn = new Quaternion().setFromRotationMatrix(new Matrix4().multiplyMatrices(this.inverse[a], sk.world[b])), k = (2 * Math.acos(Math.min(1, Math.abs(turn.w)))) / (Math.sqrt(1 - Math.min(1, turn.w * turn.w)) || 1) * Math.sign(turn.w || 1), side = turn.y * k, bend = turn.z * k;
+      if (Math.hypot(side, bend) < 0.08) continue;
+      const squeeze = (_x: number, y: number, z: number) => Math.min(1, Math.max(0, (bend * (y - 1.12) - side * z) / gap - 0.1) * 1.8);
+      this.spots[0].push({ g: { part: 'trunk', bone, depth: 0.042, width: 0.036, reach: [[0, 0, 0], 0], at: (x) => x - o[0] - 0.03, gate: squeeze, lips: true }, left: false, inv: new Matrix4().makeTranslation(...o).multiply(this.inverse[i]), at: this.carry(i, [o[0] + 0.03, o[1] - 0.15, 0]), r: 0.75 });
+    }
     this.all();
+    if (touches.bulge) {
+      p.standing ??= new Flesh(new Skeleton(sk.bones, sk.rig)).squash(); // what already touches when she stands is not being pressed
+      this.squash().forEach((d, q) => (this.press[q] = Math.min(0.03, 0.4 * Math.max(0, d - p.standing![q]))));
+    }
+  }
+  /** Measure how deep each limb, tail or head is pushed into the parts before it, away from its own joint. */
+  squash() {
+    const s = this.s, deep = new Float32Array(this.plan.parts.length);
+    for (let q = 1; q < this.plan.parts.length; q++) {
+      const p = this.plan.parts[q], j = p.joint!, c = this.joints[q]!;
+      for (let i = p.from; i < p.to; i++) for (const t of [0, 0.5, 1]) {
+        const k = i * W, x = s[k] + t * s[k + 3], y = s[k + 1] + t * s[k + 4], z = s[k + 2] + t * s[k + 5], tight = step01(j.near, j.far, Math.hypot(x - c.x, y - c.y, z - c.z));
+        if (!tight) continue;
+        let low = Infinity; for (let n = 0; n < this.plan.parts[q - 1].to; n++) low = Math.min(low, this.one(n, x, y, z));
+        const r = s[k + 7] + t * s[k + 8]; deep[q] = Math.max(deep[q], tight * step01(0.07, 0.11, r) * (r - low)); // thin flesh, such as a hand, hardly presses
+      }
+    }
+    return deep;
   }
   /** Where a point of the standing body goes when it is fixed to a bone. */
   carry(bone: number, q: P | Vector3) { const o = this.sk.bones[bone].rest, a = q instanceof Vector3 ? q.toArray() : q; return new Vector3(a[0] - o[0], a[1] - o[1], a[2] - o[2]).applyMatrix4(this.sk.world[bone]); }
@@ -170,7 +201,7 @@ class Flesh {
     return total;
   }
   at(x: number, y: number, z: number): number {
-    let body = 1; this.crease = 0; this.main = 0;
+    let body = 1, swell = 0; this.crease = 0; this.main = 0;
     for (let q = 0; q < this.plan.parts.length; q++) {
       if (this.ends[q] === this.ends[q + 1]) continue;
       const p = this.plan.parts[q]; let sum = 0, low = Infinity;
@@ -180,16 +211,18 @@ class Flesh {
       if (d < 0.05 && d > -0.05) for (const o of this.spots[q]) {
         const away = ((x - o.at.x) ** 2 + (y - o.at.y) ** 2 + (z - o.at.z) ** 2) / (o.r * o.r); if (away > 1) continue;
         const v = this.v.set(x, y, z).applyMatrix4(o.inv), vz = o.left ? -v.z : v.z, h = o.g.at(v.x, v.y, vz) / o.g.width;
-        if (h * h < 7) d += o.g.depth * Math.exp(-h * h) * (o.g.gate ? o.g.gate(v.x, v.y, vz) : 1) * (1 - step01(0.6, 1, away)); // fades out towards the end of its reach
+        if (h * h < (o.g.lips ? 20 : 7)) d += o.g.depth * (Math.exp(-h * h) - (o.g.lips ? 0.55 * Math.exp(-(((Math.abs(h) - 2.3) / 1.1) ** 2)) : 0)) * (o.g.gate ? o.g.gate(v.x, v.y, vz) : 1) * (1 - step01(0.6, 1, away)); // fades out towards the end of its reach
       }
       const j = p.joint, c = this.joints[q]; let k = 0, tight = 0;
       if (j && c) { tight = step01(j.near, j.far, Math.hypot(x - c.x, y - c.y, z - c.z)); k = j.soft + (0.008 - j.soft) * tight; }
       const gap = Math.abs(body - d);
       if (tight && gap < 0.08) this.crease = Math.max(this.crease, tight * Math.exp(-gap / 0.016));
       this.level[q] = d;
+      if (this.press[q] && tight && gap < 0.13) swell = Math.max(swell, this.press[q] * tight * Math.exp(-(((gap - 0.045) / 0.03) ** 2)));
       if (d < body) this.main = q;
       body = Math.min(body, d) - (k && gap < k ? ((k - gap) * (k - gap)) / (4 * k) : 0);
     }
+    body -= swell; // a swelling just beside the crease
     if (body < 0.05 && body > -0.07 && this.ends[1 + 1] > this.ends[1]) for (let i = this.plan.hollow[0]; i < this.plan.hollow[1]; i++) {
       const d = -this.one(i, x, y, z), k = 0.006, gap = Math.abs(body - d);
       if (d > body - k) body = Math.max(body, d) + (gap < k ? ((k - gap) * (k - gap)) / (4 * k) : 0);
@@ -272,20 +305,21 @@ function net(f: Flesh, floor: number, lo: P, hi: P, step: number, pos: number[],
 }
 
 /**
- * The skin in the current pose, squashed flat where it meets the floor. A bigger `step` is quicker and coarser.
+ * The skin in the current pose, squashed flat where it meets the floor.
  * With `detail`, the face and feet are grown again at a finer grain. The two grains overlap by a sliver, and lie on the same surface, so no seam shows.
+ * `share` lets two workers split the job: one grows the body with holes for the detail, the other grows the detail.
  */
-export function growSkin(sk: Skeleton, floor: number, step = 0.0125, detail = true): Surface {
-  const f = new Flesh(sk), { lo, hi } = f.bounds(0.1), pos: number[] = [], home: number[] = [], index: number[] = [];
+export function growSkin(sk: Skeleton, floor: number, step = 0.0125, detail = true, touches = PLAIN, share: 'all' | 'body' | 'detail' = 'all'): Surface {
+  const f = new Flesh(sk, touches), { lo, hi } = f.bounds(0.1), pos: number[] = [], home: number[] = [], index: number[] = [];
   if (Number.isFinite(floor)) lo[1] = Math.max(lo[1], floor - 2.5 * step);
-  net(f, floor, lo, hi, step, pos, home, index);
+  if (share !== 'detail') net(f, floor, lo, hi, step, pos, home, index);
   if (detail) {
     const zones = ZONES.flatMap(([bone, at, r]) => (bone === 'skull' && !at[2] ? [false] : [false, true]).map((left) => ({ c: f.carry(sk.index.get(left ? bone.replace(/_R$/, '_L') : bone)!, left ? [at[0], at[1], -at[2]] : at), r })));
     const within = (i: number, z: (typeof zones)[number], less: number) => (pos[3 * i] - z.c.x) ** 2 + (pos[3 * i + 1] - z.c.y) ** 2 + (pos[3 * i + 2] - z.c.z) ** 2 < (z.r - less) ** 2;
     let kept = 0;
     for (let t = 0; t < index.length; t += 3) if (!zones.some((z) => within(index[t], z, 0.02) && within(index[t + 1], z, 0.02) && within(index[t + 2], z, 0.02))) { index[kept++] = index[t]; index[kept++] = index[t + 1]; index[kept++] = index[t + 2]; }
     index.length = kept;
-    for (const z of zones) {
+    if (share !== 'body') for (const z of zones) {
       const more: number[] = [], pad = step, box = (s: number) => [z.c.x, z.c.y, z.c.z].map((v) => v + s * (z.r + pad)) as P, low = box(-1);
       if (Number.isFinite(floor)) low[1] = Math.max(low[1], floor - 1.5 * step);
       net(f, floor, low, box(1), step / 2, pos, home, more, z);

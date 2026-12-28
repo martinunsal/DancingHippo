@@ -1,5 +1,7 @@
-// Finds joint angles that make the skeleton strike a ballet pose. Usage: npm run fit <pose> [seed]
+// Finds joint angles that make the skeleton strike a ballet pose. Usage: npm run fit <pose> [seed] [sliders]
+// Give a pattern such as '^(neck|head)' to start from the saved pose and adjust only the sliders it matches.
 // "balletic" gets as close as it can and only mildly dislikes collisions; "plausible" may never enter the red.
+import { readFileSync } from 'node:fs';
 import { Vector3 } from 'three';
 import { centreOfMass } from '../src/balance';
 import { Checker } from '../src/collide';
@@ -21,7 +23,7 @@ const muzzle = tip.divideScalar(n).sub(mid.divideScalar(skull.length / 3)).norma
 type Dir = [number, number, number];
 type Aim = [what: string, from: string, to: string, dir: Dir, weight: number];
 /** `right` is where the hippo's right side points when the trunk leans sideways; `lying` lists bones that should rest on the floor. */
-interface Target { aims: Aim[]; muzzle: number | Dir; flat: string[]; toes?: Dir; on: string[]; mirror?: boolean; right?: Dir; lying?: string[]; lift?: number }
+interface Target { aims: Aim[]; muzzle: number | Dir; flat: string[]; toes?: Dir; on: string[]; mirror?: boolean; right?: Dir; headRight?: Dir; chinOnHands?: boolean; lying?: string[]; lift?: number }
 // Angles given to side() are in the side plane: 0 = forward, 90 = up, 180 = back. +z is the hippo's right.
 const leg = (s: string, thigh: Dir, shin: Dir, foot?: Dir): Aim[] => [[`thigh ${s}`, `femur_${s}`, `tibia_fibula_${s}`, thigh, 2], [`shin ${s}`, `tibia_fibula_${s}`, `ankle_${s}`, shin, 2], ...(foot ? [[`foot ${s}`, `ankle_${s}`, `hind_toe3_phalanx3_${s}`, foot, 1.5] as Aim] : [])];
 const arm = (s: string, upper: Dir, fore: Dir, hand: Dir): Aim[] => [[`upper arm ${s}`, `humerus_${s}`, `radius_ulna_${s}`, upper, 0.6], [`forearm ${s}`, `radius_ulna_${s}`, `wrist_${s}`, fore, 2], [`hand ${s}`, `wrist_${s}`, `fore_toe3_phalanx3_${s}`, hand, 0.7]];
@@ -42,7 +44,7 @@ const POSES: Record<string, Target> = {
   elance: { muzzle: 45, flat: [], on: [], lift: 25, aims: [trunk(92), tail(200), ...leg('R', [0.4, -0.88, -0.2], [0.1, -0.95, -0.3], [0.45, -0.88, -0.1]), ...leg('L', [-0.35, -0.93, -0.05], [-0.75, 0, 0.6], [-0.8, 0.1, 0.55]), ...arm('R', [0.1, 0.45, 0.88], [0.15, 0.3, 0.93], [0.4, -0.15, 0.9]), ...arm('L', [0.1, 0.45, -0.88], [0.15, 0.3, -0.93], [0.4, -0.15, -0.9])] },
   retire: { muzzle: [0.9, -0.35, 0.1], flat: [], on: ['L'], right: [0, -0.16, 0.98], aims: [trunk([-0.35, 0.92, 0.15]), tail(190), ...leg('L', side(-86), side(-94), side(-90)), ...leg('R', [0.5, 0.82, 0.28], [0, -1, 0], [0.1, -1, 0]), ...arm('R', [-0.25, 0.1, 0.95], [-0.25, 0, 0.95], [-0.1, 0.35, 0.9]), ...arm('L', [0.25, 0, -0.95], [0.3, -0.1, -0.95], [0.3, -0.2, -0.93])] },
   barre: { muzzle: 45, flat: [], on: ['R'], aims: [trunk(32), tail(140), ...leg('R', side(-78), side(-106), side(-45)), ...leg('L', side(125, -0.1), side(148), side(150)), ...arm('L', [0.85, -0.25, -0.35], [0.8, 0.55, 0.05], [0.8, 0.5, 0.2]), ...arm('R', [0.85, -0.25, 0.35], [0.8, 0.55, -0.05], [0.8, 0.5, -0.2])] },
-  terre: { muzzle: 25, flat: [], on: [], lying: ['radius_ulna_R', 'radius_ulna_L', 'sternum', 'tibia_fibula_R', 'tibia_fibula_L'], aims: [trunk(6), tail(150), ...leg('R', [-0.92, -0.2, 0.3], [-0.6, 0.65, -0.4], [-0.75, 0.6, -0.2]), ...leg('L', [-0.92, -0.2, -0.3], [-0.8, 0.35, 0.45], [-0.9, 0.3, 0.2]), ...arm('R', [0.7, -0.6, 0.35], [0.45, 0.55, -0.7], [0.1, 0.2, -0.95]), ...arm('L', [0.7, -0.6, -0.35], [0.45, 0.5, 0.7], [0.1, 0.1, 0.95])] },
+  terre: { muzzle: [0.83, 0.53, -0.15], headRight: [-0.2, 0.53, 0.82], chinOnHands: true, flat: [], on: [], lying: ['radius_ulna_R', 'radius_ulna_L', 'sternum', 'tibia_fibula_R', 'tibia_fibula_L'], aims: [trunk(6), tail(150), ...leg('R', [-0.92, -0.2, 0.3], [-0.6, 0.65, -0.4], [-0.75, 0.6, -0.2]), ...leg('L', [-0.92, -0.2, -0.3], [-0.8, 0.35, 0.45], [-0.9, 0.3, 0.2]), ...arm('R', [0.7, -0.6, 0.35], [0.45, 0.55, -0.7], [0.1, 0.2, -0.95]), ...arm('L', [0.7, -0.6, -0.35], [0.45, 0.5, 0.7], [0.1, 0.1, 0.95])] },
 };
 const T = POSES[process.argv[2] ?? 'arabesque'];
 if (!T) throw new Error(`Poses: ${Object.keys(POSES).join(', ')}`);
@@ -58,6 +60,11 @@ function errors(pose: Pose): [string, number, number][] {
   const out = T.aims.map((a, i): [string, number, number] => [a[0], deg(at(a[2], u).sub(at(a[1], w)).angleTo(goals[i])), a[4]]);
   const turned = (bone: string, v: Vector3) => v.transformDirection(sk.world[sk.index.get(bone)!]);
   out.push(['muzzle', deg(turned('skull', u.copy(muzzle)).angleTo(w.set(...(typeof T.muzzle === 'number' ? side(T.muzzle) : T.muzzle)).normalize())), 1.5]);
+  if (T.headRight) out.push(['head tilt', deg(turned('skull', u.set(0, 0, 1)).angleTo(w.set(...T.headRight).normalize())), 2.5]);
+  if (T.chinOnHands) for (const s of ['R', 'L']) { // palm to the underside of the jaw
+    const rest = bones[sk.index.get('skull')!].rest, jaw = w.set(1.9 - rest[0], 0.7 - rest[1], (s === 'R' ? 0.09 : -0.09) - rest[2]).applyMatrix4(sk.world[sk.index.get('skull')!]);
+    out.push([`chin to hand ${s} (cm)`, Math.max(0, at(`fore_metapodial3_${s}`, u).distanceTo(jaw) - 0.1) * 100, 0.3]);
+  }
   for (const s of T.flat) out.push(['sole flat', deg(turned(`ankle_${s}`, u.set(0, 1, 0)).angleTo(w.set(0, 1, 0))), 3], ['toes point', deg(turned(`ankle_${s}`, u.set(1, 0, 0)).angleTo(w.set(...(T.toes ?? [1, 0, 0])).normalize())), 0.5]);
   for (const [name, bone, k] of [['chest square', 'T5', 2.5], ['shoulders square', 'T1', 1], ['hips square', 'pelvis', 1.5]] as const) out.push([name, deg(turned(bone, u.set(0, 0, 1)).angleTo(w.set(...(T.right ?? [0, 0, 1])).normalize())), k]);
   if (T.on.length) { // everything but the standing feet stays off the floor
@@ -66,7 +73,7 @@ function errors(pose: Pose): [string, number, number][] {
   }
   if (T.lying) {
     const y = new Map(heavy.map((h) => [h.name, lowest(h)])), floor = Math.min(...y.values());
-    for (const n of T.lying) out.push([`${n} off the floor (cm)`, (y.get(n)! - floor) * 100, 1.5]);
+    for (const n of T.lying) out.push([`${n} off the floor (cm)`, (y.get(n)! - floor) * 100, n.startsWith('radius') ? 5 : 1.5]);
   }
   if (steady && T.on.length) {
     const c = centreOfMass(sk, w); let x = 0, z = 0;
@@ -75,7 +82,8 @@ function errors(pose: Pose): [string, number, number][] {
   }
   return out;
 }
-const dofs = rig.dofs.filter((d) => d.id !== 'body.lift' && !d.id.startsWith('ftoes') && !T.flat.some((s) => d.id.startsWith(`htoes${s}`)) && !(T.mirror && (/L\./.test(d.id) || /\.(side|twist|turn|roll)$/.test(d.id) && !/R\./.test(d.id))));
+const only = process.argv[4] ? new RegExp(process.argv[4]) : null;
+const dofs = rig.dofs.filter((d) => (!only || only.test(d.id)) && d.id !== 'body.lift' && !d.id.startsWith('ftoes') && !T.flat.some((s) => d.id.startsWith(`htoes${s}`)) && !(T.mirror && (/L\./.test(d.id) || /\.(side|twist|turn|roll)$/.test(d.id) && !/R\./.test(d.id))));
 const fit = (p: Pose) => errors(p).reduce((t, [, e, k]) => t + k * (e / 10) ** 2, 0) + dofs.reduce((t, d) => t + (/^(loin|chest|neck|head)\.(twist|side|turn)|^blade/.test(d.id) ? 0.6 : 0.06) * ((p[d.id] ?? 0) / 30) ** 2, 0); // no bone stops spine twist or a sliding shoulder blade, but muscle would, so discourage both
 
 /** Random search. `hit` is the price of each collision; Infinity forbids them. */
@@ -93,6 +101,16 @@ function improve(start: Pose, hit: number, seconds: number, first = 25) {
 function finish(best: Pose, plausible: boolean) {
   for (const d of dofs) { const p = { ...best, [d.id]: Math.round(best[d.id] ?? 0) }; if (!plausible || !c.problems(whole(p)).length) best = p; } // whole degrees
   return { best, cost: fit(best) };
+}
+if (only) {
+  const saved = (JSON.parse(readFileSync('src/poses.json', 'utf8')) as { id: string; balletic: Pose; plausible: Pose }[]).find((p) => p.id === process.argv[2])!;
+  for (const kind of ['balletic', 'plausible'] as const) {
+    steady = kind === 'plausible';
+    const best = improve(saved[kind], steady ? Infinity : 0.5, steady ? 20 : 12, 15);
+    for (const d of dofs) { const p = { ...best, [d.id]: Math.round(best[d.id] ?? 0) }; if (!steady || !c.problems(p).length) Object.assign(best, p); }
+    console.log(JSON.stringify({ kind, cost: +fit(best).toFixed(2), off: Object.fromEntries(errors(best).map((x) => [x[0], Math.round(x[1])])), problems: c.problems(best).length, angles: Object.fromEntries(Object.entries(best).filter(([, v]) => v)) }));
+  }
+  process.exit();
 }
 const free = improve({}, 0, 4), close = improve(free, 0.5, 10);
 steady = true;

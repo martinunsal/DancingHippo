@@ -38,9 +38,15 @@ Choosing a *Fantasia* pose shows its frame beside the hippo. These are eight red
 Shows how far the hippo's weight lies outside its feet. `npm run balance` tips and rolls each plausible pose until the weight is over the feet, bending the standing ankle where that keeps the sole flat. The balletic poses make no attempt to balance. The weight comes from the body below, taking flesh as equally heavy throughout, so lungs and dense bone are ignored.
 
 ## The body
-The skin is grown afresh for each pose (`src/body.ts`), because stretching one skin over these poses tore it at the armpits and groin. Each part (trunk, head, legs, tail) is a set of rounded shapes fixed to the bones. A part joins its neighbour softly only around its own joint. Anywhere else two parts meet, they press together and leave a crease, so an arm resting on the belly still looks like an arm. The face and feet are grown at a finer grain than the rest. A quick draft appears first and sharpens after about a second.
+The skin is grown afresh for each pose (`src/body.ts`), because stretching one skin over these poses tore it at the armpits and groin. Each part (trunk, head, legs, tail) is a set of rounded shapes fixed to the bones. A part joins its neighbour softly only around its own joint. Anywhere else two parts meet, they press together and leave a crease, so an arm resting on the belly still looks like an arm. The face and feet are grown at a finer grain than the rest. The skeleton moves at once, and the skin appears when it is finished.
 
-Skin folds, toes, nails, eyes, colour and wrinkles are shaped by eye from photographs of living hippos, around a juvenile's bones. She is meant to be a slightly storybook hippo, not an anatomical reference. The body does not limit the pose: only bones count for the red zones, so flesh may pass through flesh, and pressed flesh does not bulge.
+Skin folds, toes, nails, eyes, colour and wrinkles are shaped by eye from photographs of living hippos, around a juvenile's bones. She is meant to be a slightly storybook hippo, not an anatomical reference. The body does not limit the pose: only bones count for the red zones, so flesh may pass through flesh.
+
+Two optional effects, under **Skin effects** in the panel, are off by default so that they don't distract from how the body follows the skeleton: **Bulge where pressed** swells the flesh beside a crease, and **Rolls where she bends** gathers the skin on the inside of a bend in the trunk. Both are drawn for looks and do not simulate real flesh.
+
+## To do
+- An opening jaw. The skull and jaw are one piece at the moment.
+- Jiggle, and moving between poses on a timeline.
 
 ## What is real and what is modelled
 | Source | Bones |

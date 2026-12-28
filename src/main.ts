@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { HitMesh, Problem } from './collide';
 import type { ToBody } from './body-worker';
 import { weighUp } from './balance';
-import { EYES } from './body';
+import { EYES, type Surface, type Touches } from './body';
 import { Skeleton } from './kinematics';
 import { describeBone, describeSource } from './names';
 import { Panel } from './panel';
@@ -87,10 +87,10 @@ function clothe(m: THREE.MeshStandardMaterial) {
       float noise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
         return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y), mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z); }
       float hide(vec3 p) { // wandering wrinkles that mostly run up and down, over a finer grain
-        vec3 q = p + 0.03 * vec3(noise(p * 14.0), noise(p * 14.0 + 9.0), noise(p * 14.0 + 21.0));
-        float a = 1.0 - abs(2.0 * noise(q * vec3(120.0, 34.0, 52.0)) - 1.0), b = 1.0 - abs(2.0 * noise(q * vec3(60.0, 150.0, 60.0) + 31.0) - 1.0);
-        float patchy = smoothstep(0.3, 0.75, noise(p * 6.0));
-        return -0.0009 * patchy * smoothstep(0.6, 1.0, a) - 0.0003 * smoothstep(0.7, 1.0, b) + 0.0003 * noise(p * 260.0); }`)
+        vec3 q = p + 0.02 * vec3(noise(p * 18.0), noise(p * 18.0 + 9.0), noise(p * 18.0 + 21.0));
+        float a = abs(2.0 * noise(q * vec3(170.0, 60.0, 80.0)) - 1.0), b = abs(2.0 * noise(q * vec3(90.0, 210.0, 110.0) + 31.0) - 1.0), c = abs(2.0 * noise(q * 330.0) - 1.0);
+        float patchy = 0.25 + 0.75 * smoothstep(0.35, 0.7, noise(p * 5.0));
+        return -0.0005 * patchy * (1.0 - smoothstep(0.0, 0.28, a)) - 0.0003 * patchy * (1.0 - smoothstep(0.0, 0.3, b)) - 0.00012 * (1.0 - smoothstep(0.0, 0.4, c)); }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       { vec3 px = dFdx(vViewPosition), py = dFdy(vViewPosition); float fade = 1.0 - smoothstep(0.002, 0.008, length(fwidth(vRest)));
         float h = hide(vRest), hx = dFdx(h), hy = dFdy(h); vec3 a = cross(py, normal), b = cross(normal, px); float det = dot(px, a);
@@ -152,22 +152,39 @@ async function start() {
   }
   const nail = new THREE.SphereGeometry(1, 20, 14).scale(0.02, 0.019, 0.021);
   for (const b of all) if (/toe\d_phalanx3_/.test(b.name)) attach(new THREE.Mesh(nail, horn), b.name, new THREE.Matrix4().setPosition(0.04, Math.max(b.rest[1], 0.026) - b.rest[1] + 0.001, 0));
-  let look = 'see-through', bodyVersion = 0;
-  const bodyWorker = new Worker(new URL('./body-worker.ts', import.meta.url), { type: 'module' });
-  bodyWorker.postMessage({ type: 'init', bones: all, rig } satisfies ToBody);
-  bodyWorker.onmessage = ({ data }) => {
-    if (data.version !== bodyVersion) return;
-    const g = new THREE.BufferGeometry();
-    for (const k of ['position', 'normal', 'color', 'rest']) g.setAttribute(k, new THREE.BufferAttribute(data[k], 3));
-    g.setIndex(new THREE.BufferAttribute(data.index, 1));
-    skin.geometry.dispose(); skin.geometry = mask.geometry = g;
-    if (data.fine) document.body.dataset.skin = String(data.version);
-    draw();
-  };
+  let look = 'see-through', bodyVersion = 0, ready = false;
+  // the skeleton moves at once; the skin follows only when it is finished. Two workers share the job.
+  const grown = new Map<string, Surface>(), growing = $('#growing'), touches: Touches = { bulge: false, rolls: false };
+  const growers = (['body', 'detail'] as const).map((share) => {
+    const w = new Worker(new URL('./body-worker.ts', import.meta.url), { type: 'module' });
+    w.postMessage({ type: 'init', bones: all, rig, share } satisfies ToBody);
+    w.onmessage = ({ data }) => {
+      if (data.version !== bodyVersion) return;
+      grown.set(data.share, data);
+      if (grown.size < 2) return;
+      const a = grown.get('body')!, b = grown.get('detail')!, g = new THREE.BufferGeometry(), n = a.position.length / 3, index = new Uint32Array(a.index.length + b.index.length);
+      for (const k of ['position', 'normal', 'color', 'rest'] as const) { const both = new Float32Array(a[k].length + b[k].length); both.set(a[k]); both.set(b[k], a[k].length); g.setAttribute(k, new THREE.BufferAttribute(both, 3)); }
+      index.set(a.index); b.index.forEach((v, i) => (index[a.index.length + i] = v + n));
+      g.setIndex(new THREE.BufferAttribute(index, 1));
+      skin.geometry.dispose(); skin.geometry = mask.geometry = g;
+      ready = true; document.body.dataset.skin = String(data.version);
+      dress();
+    };
+    return w;
+  });
+  let sent: Extract<ToBody, { type: 'pose' }> | null = null;
+  function grow(floor: number) {
+    sent = { type: 'pose', pose: { ...pose }, floor, touches: { ...touches }, version: ++bodyVersion };
+    ready = false; grown.clear(); dress();
+    for (const w of growers) w.postMessage(sent);
+  }
+  for (const k of ['bulge', 'rolls'] as const) $<HTMLInputElement>(`#${k}`).addEventListener('change', (ev) => { touches[k] = (ev.currentTarget as HTMLInputElement).checked; if (sent) grow(sent.floor); });
   const looks = document.querySelectorAll<HTMLButtonElement>('[data-look]');
   function dress() {
     looks.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.look === look)));
-    skin.visible = mask.visible = look !== 'bones';
+    skin.visible = mask.visible = ready && look !== 'bones';
+    growing.hidden = ready || look === 'bones';
+    for (const b of bones) b.visible = !(ready && look === 'solid'); // a finished solid skin hides the bones completely
     for (const x of extras) x.mesh.visible = skin.visible;
     for (const x of [flesh, wet, horn, lids]) x.opacity = look === 'solid' ? 1 : 0.42;
     draw();
@@ -220,7 +237,7 @@ async function start() {
     hippo.position.y = lift - floorY;
     extent.translate(hippo.position);
     weigh(floorY, lift);
-    bodyWorker.postMessage({ type: 'pose', pose: { ...pose }, floor: lift ? -Infinity : floorY, version: ++bodyVersion } satisfies ToBody);
+    grow(lift ? -Infinity : floorY);
     draw();
   }
 

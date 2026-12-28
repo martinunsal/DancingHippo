@@ -19,6 +19,8 @@ label { cursor: pointer; }
 #film img { display: block; width: 100%; aspect-ratio: 4 / 3; }
 #film figcaption { padding: 6px 10px 8px; font-size: 13px; line-height: 1.3; }
 #film figcaption span { display: block; font-size: 11px; color: #c3cec9; }
+.effects label { display: block; padding: 3px 0; font-size: 14px; }
+#growing { position: absolute; left: 24px; top: 58px; margin: 0; font-size: 13px; color: var(--soft); }
 #bone { position: absolute; left: 24px; bottom: 44px; margin: 0; min-height: 1.4em; font-weight: 600; pointer-events: none; }
 #bone span { font-weight: 400; color: var(--soft); }
 footer { position: absolute; left: 24px; right: 24px; bottom: 16px; font-size: 12px; color: var(--soft); }
@@ -77,6 +79,7 @@ input[type=range]::-moz-range-thumb { width: 12px; height: 12px; border-radius: 
   #controls { top: 42px; left: 14px; right: 14px; align-items: flex-start; gap: 6px; }
   #controls button { padding: 5px 9px; } #controls label { font-size: 12px; line-height: 1.25; max-width: 84px; }
   #controls [aria-label=Body] { position: absolute; top: -34px; right: 0; } #controls [aria-label=Body] button { padding: 4px 7px; font-size: 13px; }
+  #growing { left: 14px; top: auto; bottom: 86px; }
   #film { right: 14px; bottom: 40px; width: 112px; } #film figcaption { padding: 4px 7px 5px; font-size: 12px; } #film:not(.big) figcaption span { display: none; } #film.big { width: 270px; }
   #bone { left: 14px; right: 140px; bottom: 44px; font-size: 14px; } footer { left: 14px; right: 14px; bottom: 6px; font-size: 10px; }
   #top { position: static; padding: 12px 14px; } #status { min-height: 0; }
