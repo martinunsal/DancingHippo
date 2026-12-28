@@ -2,7 +2,7 @@
 
 What would a real hippo's skeleton have to do to dance the ballet in *Fantasia*?
 
-A browser tool built around an anatomically grounded hippo skeleton. Every joint has sliders, and each slider shows where the bones themselves would stop it. It comes with five ballet poses.
+A browser tool built around an anatomically grounded hippo skeleton. Every joint has sliders, and each slider shows where the bones themselves would stop it. It comes with thirteen poses: eight read from frames of the film and five from ballet class.
 
 ## Run it
     npm install
@@ -21,12 +21,18 @@ The pose is stored in the page address, so a copied link reopens it. Click a bon
     npm test    # checks the joints and their limits
 
 ## Poses
-Arabesque, plié, en pointe, pirouette and grand jeté. Each comes in two versions:
+**From *Fantasia*:** penché, ballonné, tour en l'air, pas de chat, élancé, retiré, à la barre and terre à terre. The names are ballet terms picked to suit each frame, not names used by the film.
+
+**From ballet class:** arabesque, plié, en pointe, pirouette and grand jeté.
+
+Each comes in two versions:
 
 - **Balletic** gets as close to the ballet position as it can, even where bones collide.
 - **Plausible** is the closest match found with no bones colliding and no joint coming apart, then tipped until it balances. It is still not something a living hippo could do.
 
-The arabesque is matched to angles read by eye from one drawing. The others aim at the textbook position for a human dancer. `npm run fit <pose> [seed]` runs the random search and prints both versions; the chosen ones are in `src/poses.json`, and a closer match may exist. The search discourages twisting the spine and sliding the shoulder blades, because no bone stops either one, so the shoulder blades can still float off the ribs.
+The *Fantasia* poses are matched to angles read by eye from single frames, so depth is a guess, and her partners are left out. That matters for balance: in penché, retiré and à la barre someone is holding her up. The arabesque is matched in the same way to one drawing. The others aim at the textbook position for a human dancer. `npm run fit <pose> [seed]` runs the random search and prints both versions; the chosen ones are in `src/poses.json`, and a closer match may exist. The search discourages twisting the spine and sliding the shoulder blades, because no bone stops either one, so the shoulder blades can still float off the ribs.
+
+Choosing a *Fantasia* pose shows its frame beside the hippo. These are eight reduced-size stills from *Fantasia* (1940), © Disney, in `public/frames/`. They are included for comparison and commentary in a non-commercial, educational project, are not covered by any licence given here, and imply no endorsement by Disney.
 
 ## Imbalance-o-meter
 Shows how far the hippo's weight lies outside its feet. `npm run balance` tips and rolls each plausible pose until the weight is over the feet, bending the standing ankle where that keeps the sole flat. The balletic poses make no attempt to balance. The weight comes from the rough body below, taking flesh as equally heavy throughout, so lungs and dense bone are ignored.

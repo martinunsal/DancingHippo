@@ -207,9 +207,10 @@ async function start() {
 
   let saving = 0;
   const link = () => { const p = rig.dofs.filter((d) => pose[d.id]).map((d) => `${d.id}=${pose[d.id]}`).join('&'); return location.pathname + location.search + (p ? `#${p}` : ''); };
+  const same = (angles: Pose) => rig.dofs.every((d) => (pose[d.id] ?? 0) === (angles[d.id] ?? 0));
   function changed(first: string | null) {
     applyPose();
-    for (const { button, angles } of picks) button.setAttribute('aria-pressed', String(rig.dofs.every((d) => (pose[d.id] ?? 0) === (angles[d.id] ?? 0))));
+    for (const { button, angles } of picks) button.setAttribute('aria-pressed', String(same(angles)));
     finished.clear(); version++;
     panel.waiting();
     for (const w of workers) w.postMessage({ type: 'pose', pose: { ...pose }, version, first } satisfies ToWorker);
@@ -224,25 +225,39 @@ async function start() {
     }
   }
   // ready-made poses: a label and two versions each
-  const picks: { button: HTMLButtonElement; angles: Pose }[] = [], grid = document.createElement('div');
+  const picks: { button: HTMLButtonElement; entry: Entry; angles: Pose }[] = [], grid = document.createElement('div');
   grid.className = 'poses';
-  for (const p of poses as unknown as { id: string; name: string; balletic: Pose; plausible: Pose }[]) {
-    grid.append(Object.assign(document.createElement('span'), { textContent: p.name }));
+  interface Entry { id: string; name: string; means?: string; film?: string; balletic: Pose; plausible: Pose }
+  // the frame a pose was read from, kept in view while its sliders are being changed
+  const film = $('#film'), still = $<HTMLImageElement>('#film img'), enlarge = $('#film button');
+  still.addEventListener('error', () => (film.hidden = true));
+  enlarge.addEventListener('click', () => enlarge.setAttribute('aria-expanded', String(film.classList.toggle('big'))));
+  function project(p?: Entry) {
+    film.hidden = !p?.film;
+    if (!p?.film) return;
+    still.src = `./frames/${p.film}`; still.alt = `${p.name} as danced in Fantasia`;
+    $('#film figcaption').replaceChildren(p.name, Object.assign(document.createElement('span'), { textContent: 'Fantasia (1940), © Disney' }));
+  }
+  let section = '';
+  for (const p of poses as unknown as Entry[]) {
+    const title = p.film ? 'From Fantasia' : 'From ballet class';
+    if (title !== section) grid.append(Object.assign(document.createElement('h2'), { textContent: (section = title) }));
+    grid.append(Object.assign(document.createElement('span'), { textContent: p.name, title: p.means ?? '' }));
     for (const kind of ['balletic', 'plausible'] as const) {
       const button = document.createElement('button');
       button.textContent = kind === 'balletic' ? 'Balletic' : 'Plausible';
       button.title = kind === 'balletic' ? 'What ballet asks for, even where bones collide' : 'The closest match found with no bones colliding, tipped until it balances';
       button.setAttribute('aria-label', `${p.name}, ${kind}`); button.dataset.pose = `${p.id}-${kind}`;
-      button.addEventListener('click', () => take(p[kind]));
-      grid.append(button); picks.push({ button, angles: p[kind] });
+      button.addEventListener('click', () => { take(p[kind]); project(p); });
+      grid.append(button); picks.push({ button, entry: p, angles: p[kind] });
     }
   }
   $('#poses').append(grid);
   readLink();
   const panel = new Panel(rig, pose, changed);
-  addEventListener('hashchange', () => { readLink(); panel.show(); changed(null); });
+  addEventListener('hashchange', () => { readLink(); panel.show(); changed(null); project(picks.find((x) => same(x.angles))?.entry); });
   const take = (next: Pose) => { for (const k of Object.keys(pose)) delete pose[k]; Object.assign(pose, next); panel.show(); changed(null); };
-  $('#reset').addEventListener('click', () => take({}));
+  $('#reset').addEventListener('click', () => { take({}); project(); });
   $('#copy').addEventListener('click', async (e) => {
     const b = e.currentTarget as HTMLButtonElement;
     try { await navigator.clipboard.writeText(new URL(link(), location.href).href); b.textContent = 'Copied'; } catch { b.textContent = 'Copy failed'; }
@@ -274,6 +289,7 @@ async function start() {
   label.textContent = HINT;
   document.body.dataset.bones = String(bones.length);
   changed(null);
-  setView('quarter', extent.clone().union(new THREE.Box3(new THREE.Vector3(-0.9, -0.15, -0.5), new THREE.Vector3(2, 2.9, 0.5)))); // leave headroom so upright poses fit without moving the camera
+  project(picks.find((x) => same(x.angles))?.entry);
+  setView('quarter', extent.clone().union(new THREE.Box3(new THREE.Vector3(-0.9, -0.15, -0.5), new THREE.Vector3(2, 3.05, 0.5)))); // leave headroom so upright poses fit without moving the camera
 }
 start().catch((e) => { console.error(e); label.textContent = 'The skeleton did not load. Reload the page to try again.'; });

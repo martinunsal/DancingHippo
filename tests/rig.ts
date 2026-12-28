@@ -45,10 +45,11 @@ for (const id of ['hip', 'knee', 'shoulder', 'elbow']) for (const d of rig.dofs.
   check(`${d.id} mirrors ${l}`, near, near ? '' : `${JSON.stringify(bands[d.id])} vs ${JSON.stringify(bands[l])}`);
 }
 // the ready-made poses
-for (const set of poses as unknown as { name: string; on: string[]; balletic: Pose; plausible: Pose }[]) for (const kind of ['balletic', 'plausible'] as const) {
+for (const set of poses as unknown as { name: string; on: string[]; lying?: boolean; balletic: Pose; plausible: Pose }[]) for (const kind of ['balletic', 'plausible'] as const) {
   const name = `${set.name} (${kind})`, pose = set[kind], p = c.problems(pose);
   if (kind === 'plausible') check(`${name} has no problems`, p.length === 0, say(p)); else console.log(`     ${name}:`, say(p));
   check(`${name}: every slider value exists and is in range`, Object.entries(pose).every(([k, v]) => { const d = rig.dofs.find((x) => x.id === k); return d && v >= d.lo && v <= d.hi; }));
+  if (set.lying) { c.sk.solve(pose); const { far, touching } = weighUp(c.sk, hits); check(`${name} lies on the floor, balanced`, !pose['body.lift'] && far === 0, [...touching].join(', ')); continue; }
   if (!set.on.length) { check(`${name} is in the air`, pose['body.lift'] > 0); continue; }
   c.sk.solve(pose);
   if (kind === 'plausible') check(`${name} is balanced`, weighUp(c.sk, hits).far === 0);
