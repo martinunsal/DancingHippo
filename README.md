@@ -24,12 +24,12 @@ The pose is stored in the page address, so a copied link reopens it. Click a bon
 Arabesque, plié, en pointe, pirouette and grand jeté. Each comes in two versions:
 
 - **Balletic** gets as close to the ballet position as it can, even where bones collide.
-- **Plausible** is the closest match found with no bones colliding and no joint coming apart. It is still not something a living hippo could do.
+- **Plausible** is the closest match found with no bones colliding and no joint coming apart, then tipped until it balances. It is still not something a living hippo could do.
 
 The arabesque is matched to angles read by eye from one drawing. The others aim at the textbook position for a human dancer. `npm run fit <pose> [seed]` runs the random search and prints both versions; the chosen ones are in `src/poses.json`, and a closer match may exist. The search discourages twisting the spine and sliding the shoulder blades, because no bone stops either one, so the shoulder blades can still float off the ribs.
 
 ## Imbalance-o-meter
-Shows how far the hippo's weight lies outside its feet. The poses make no attempt to balance. With no flesh on the skeleton yet, the weight is spread over the bones by guesswork (`src/balance.ts`): about 75% in the trunk, 14% in the head and neck, and 11% in the legs.
+Shows how far the hippo's weight lies outside its feet. `npm run balance` tips and rolls each plausible pose until the weight is over the feet, bending the standing ankle where that keeps the sole flat. The balletic poses make no attempt to balance. With no flesh on the skeleton yet, the weight is spread over the bones by guesswork (`src/balance.ts`): about 75% in the trunk, 14% in the head and neck, and 11% in the legs.
 
 ## What is real and what is modelled
 | Source | Bones |

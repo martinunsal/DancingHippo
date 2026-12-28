@@ -1,4 +1,5 @@
 import { Vector3 } from 'three';
+import type { HitMesh } from './collide';
 import type { Skeleton } from './kinematics';
 
 /**
@@ -36,4 +37,16 @@ export function overhang(at: P, hull: P[]): { far: number; dir: P } {
     if (d < far) { far = d; dir = [ex, ey]; }
   });
   return inside ? { far: 0, dir: [0, 0] } : { far, dir };
+}
+
+/** Where the weight falls compared with whatever touches the floor, for the pose `sk` is in. */
+export function weighUp(sk: Skeleton, meshes: HitMesh[]) {
+  const v = new Vector3(), com = centreOfMass(sk), points: [number, number, number, string][] = [];
+  let floor = Infinity;
+  for (const { name, position: p } of meshes) {
+    const m = sk.world[sk.index.get(name)!];
+    for (let k = 0; k < p.length; k += 3) { v.set(p[k], p[k + 1], p[k + 2]).applyMatrix4(m); if (v.y < floor + 0.025) { floor = Math.min(floor, v.y); points.push([v.x, v.z, v.y, name]); } }
+  }
+  const down = points.filter((q) => q[2] < floor + 0.025), hull = outline(down.map((q): P => [q[0], q[1]]));
+  return { com, floor, hull, touching: new Set(down.map((q) => q[3])), ...overhang([com.x, com.z], hull) };
 }

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { HitMesh, Problem } from './collide';
-import { centreOfMass, outline, overhang } from './balance';
+import { weighUp } from './balance';
 import { Skeleton } from './kinematics';
 import { describeBone, describeSource } from './names';
 import { Panel } from './panel';
@@ -107,7 +107,7 @@ async function start() {
   const lows = hits.map((h) => ({ i: sk.index.get(h.name)!, p: h.position }));
   const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), q = new THREE.Quaternion();
   // imbalance-o-meter: is the weight over the feet?
-  const meter = $<HTMLInputElement>('#weigh'), needle = $('.gauge i'), verdict = $('#verdict'), com = new THREE.Vector3();
+  const meter = $<HTMLInputElement>('#weigh'), needle = $('.gauge i'), verdict = $('#verdict');
   const plumb = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 1, 0)]), new THREE.LineDashedMaterial({ color: '#23302f', dashSize: 0.03, gapSize: 0.02 }));
   plumb.computeLineDistances();
   const spot = new THREE.Mesh(new THREE.RingGeometry(0.035, 0.055, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial());
@@ -116,14 +116,12 @@ async function start() {
   function weigh(floorY: number, lift: number) {
     $('#meter').hidden = !meter.checked;
     plumb.visible = spot.visible = meter.checked;
-    centreOfMass(sk, com);
-    const feet: [number, number][] = [];
-    for (const { i, p } of lows) for (let k = 0; k < p.length; k += 3) { v1.set(p[k], p[k + 1], p[k + 2]).applyMatrix4(sk.world[i]); if (v1.y < floorY + 0.025) feet.push([v1.x, v1.z]); }
-    const { far, dir } = overhang([com.x, com.z], outline(feet)), cm = Math.round(far * 100), tilt = Math.abs(dir[0]) > Math.abs(dir[1]) ? (dir[0] > 0 ? 'forwards' : 'backwards') : dir[1] > 0 ? 'to its right' : 'to its left';
+    const { com, far, dir } = weighUp(sk, hits), cm = Math.round(far * 100), tilt = Math.abs(dir[0]) > Math.abs(dir[1]) ? (dir[0] > 0 ? 'forwards' : 'backwards') : dir[1] > 0 ? 'to its right' : 'to its left';
     plumb.position.set(com.x, 0, com.z); plumb.scale.y = com.y - floorY + lift;
     spot.position.x = com.x; spot.position.z = com.z;
     spot.material.color.set(lift || !far ? '#2f7fa8' : '#c23b2e');
-    needle.style.left = `${lift ? 0 : Math.min(100, far * 100)}%`;
+    $('.gauge').classList.toggle('off', lift > 0);
+    needle.style.left = `${Math.min(100, far * 100)}%`;
     const quip = cm < 10 ? 'Wobbly.' : cm < 25 ? 'Only cartoon physics can help.' : cm < 50 ? 'Clear the front row.' : 'Evacuate the theatre.';
     verdict.textContent = lift ? 'Airborne. Landing is a separate problem.' : !far ? 'Balanced. The weight is over the feet.' : `Weight is ${cm} cm past the feet, toppling ${tilt}. ${quip}`;
   }
@@ -204,7 +202,7 @@ async function start() {
     for (const kind of ['balletic', 'plausible'] as const) {
       const button = document.createElement('button');
       button.textContent = kind === 'balletic' ? 'Balletic' : 'Plausible';
-      button.title = kind === 'balletic' ? 'What ballet asks for, even where bones collide' : 'The closest match found with no bones colliding';
+      button.title = kind === 'balletic' ? 'What ballet asks for, even where bones collide' : 'The closest match found with no bones colliding, tipped until it balances';
       button.setAttribute('aria-label', `${p.name}, ${kind}`); button.dataset.pose = `${p.id}-${kind}`;
       button.addEventListener('click', () => take(p[kind]));
       grid.append(button); picks.push({ button, angles: p[kind] });

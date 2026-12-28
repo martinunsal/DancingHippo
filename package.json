@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "skeleton": "blender -b --factory-startup -P tools/build_skeleton.py",
     "fit": "vite build --ssr tools/fit_pose.ts --outDir node_modules/.fit --logLevel error && node node_modules/.fit/fit_pose.js",
+    "balance": "vite build --ssr tools/balance_poses.ts --outDir node_modules/.balance --logLevel error && node node_modules/.balance/balance_poses.js",
     "test": "vite build --ssr tests/rig.ts --outDir node_modules/.rig-test --logLevel error && node node_modules/.rig-test/rig.js"
   },
   "dependencies": {

@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import { Checker, type Problem } from '../src/collide';
-import { centreOfMass, outline, overhang } from '../src/balance';
+import { centreOfMass, outline, overhang, weighUp } from '../src/balance';
 import { buildRig, withFeet, type Pose } from '../src/rig';
 import poses from '../src/poses.json';
 import { loadBones, loadHits } from './load';
@@ -50,6 +50,7 @@ for (const set of poses as unknown as { name: string; on: string[]; balletic: Po
   check(`${name}: every slider value exists and is in range`, Object.entries(pose).every(([k, v]) => { const d = rig.dofs.find((x) => x.id === k); return d && v >= d.lo && v <= d.hi; }));
   if (!set.on.length) { check(`${name} is in the air`, pose['body.lift'] > 0); continue; }
   c.sk.solve(pose);
+  if (kind === 'plausible') check(`${name} is balanced`, weighUp(c.sk, hits).far === 0);
   const low = new Map<string, number>(), v = new Vector3();
   for (const h of hits) { const m = c.sk.world[c.sk.index.get(h.name)!]; let y = Infinity; for (let i = 0; i < h.position.length; i += 3) y = Math.min(y, v.set(h.position[i], h.position[i + 1], h.position[i + 2]).applyMatrix4(m).y); low.set(h.name, y); }
   const stands = (n: string) => set.on.some((x) => n.startsWith('hind_') && n.endsWith(`_${x}`)), foot = Math.max(...set.on.map((x) => Math.min(...[...low].filter(([n]) => n.startsWith('hind_') && n.endsWith(`_${x}`)).map((y) => y[1])))), rest = Math.min(...[...low].filter(([n]) => !stands(n)).map((x) => x[1]));
