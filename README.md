@@ -2,11 +2,23 @@
 
 What would a real hippo's skeleton have to do to dance the ballet in *Fantasia*?
 
-A browser tool built around an anatomically grounded hippo skeleton. The current version shows the skeleton standing. Next: joint sliders, range-of-motion limits, and the arabesque.
+A browser tool built around an anatomically grounded hippo skeleton. Every joint has sliders, and each slider shows where the bones themselves would stop it. Next: the arabesque.
 
 ## Run it
     npm install
     npm run dev
+
+## Sliders
+- **Blue:** the bones allow it.
+- **Red:** bones collide, or the joint comes apart.
+
+Both are computed from the bone shapes in the background and updated as you pose, because one joint's limits depend on the others. Muscles, ligaments and skin are not modelled and would stop a real hippo sooner, so blue means "not ruled out by the bones", not "comfortable".
+
+How it is worked out: collisions are tested on simplified copies of the bones, shrunk by 2 mm. A joint counts as apart when less than 40% of the socket surface that touches the other bone in the standing pose is still within 14 mm of it. This applies to the head, shoulders, elbows, hips and knees. The 2 mm, 40% and 14 mm are judgement calls. Limits that involve modelled bones are rough guides. Contacts between neighbouring ribs, and between ribs and the spine or breastbone, are ignored.
+
+The pose is stored in the page address, so a copied link reopens it. Click a bone to find its sliders.
+
+    npm test    # checks the joints and their limits
 
 ## What is real and what is modelled
 | Source | Bones |
@@ -39,4 +51,4 @@ Then:
 
 **All other scans:** Lapworth Museum of Geology, digitised by Jack Mayer Wood, licensed for non-commercial use with attribution (CC BY-NC). Changes: simplified, repositioned and mirrored; atlas and axis rescaled. Sources: [atlas](https://sketchfab.com/3d-models/hippopotamus-atlas-vertebra-0e847e4a54474a48a8060c5458b56c2a), [axis](https://sketchfab.com/3d-models/hippopotamus-axis-vertebra-4ee54aa804ed4b189b51e3bc4327c003), [femur](https://zenodo.org/records/10314283), [scapula](https://zenodo.org/records/10356498), [sacrum](https://zenodo.org/records/10310885), [pelvis](https://zenodo.org/records/10365907), [tibia and fibula](https://zenodo.org/records/10272647), [humerus](https://zenodo.org/records/10296822), [radius and ulna](https://zenodo.org/records/10235152), [skull](https://zenodo.org/records/10326706).
 
-`public/models/hippo_skeleton.glb` contains all of these, so the non-commercial restriction applies to it as a whole.
+`public/models/hippo_skeleton.glb` and `public/models/hippo_collision.glb` contain all of these, so the non-commercial restriction applies to both files as a whole.

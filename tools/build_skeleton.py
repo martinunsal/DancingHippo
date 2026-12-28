@@ -241,7 +241,7 @@ def vertebra(c, fwd, L, w, h, spine, lean, sw, tp, tp_dir, tp_w, arch=.034, zyg=
     top = h/2 + arch
     for s in (1, -1):
         P.append(tube([at(.05*L, s*w*.30, h*.30), at(0, s*w*.40, h/2+arch*.45), at(-.05*L, s*w*.22, top), at(-.05*L, 0, top+.006)], L*.30, .009, F))
-        if front: P.append(blob(at(.50*L, s*zyg, top-.006), (.018, .012, .008), np.c_[F, Y, U])); P.append(blob(at(-.52*L, s*zyg*.9, top+.002), (.018, .012, .008), np.c_[F, Y, U]))
+        if front: P.append(blob(at(.47*L, s*zyg, top-.014), (.016, .012, .006), np.c_[F, Y, U])); P.append(blob(at(-.52*L, s*zyg*.9, top+.006), (.015, .011, .006), np.c_[F, Y, U]))
         if tp:
             e = unit(Y*s*tp_dir[1] + F*tp_dir[0] + U*tp_dir[2]); b = at(0, s*w*.38, h*.28)
             if leaf: P.append(tube([b + e*tp*x for x in (0, .2, .45, .7, .9, 1)], tp_w*A(.72, .80, 1, 1.02, .72, .35), A(.012, .008, .0065, .006, .006, .005), F))
@@ -262,7 +262,7 @@ def walk(start, items, heading, parent):
 items = [(f'L{n}', .066, dict(w=.078, h=.054, spine=.078, lean=2, sw=.027, tp=[.13, .165, .18, .15][n-1], tp_dir=(.22, 1, -.10), tp_w=.027, leaf=True)) for n in (4, 3, 2, 1)]
 sp = np.interp(range(1, 16), [1, 3, 6, 10, 13, 15], [.135, .155, .135, .100, .085, .080]); ln = np.interp(range(1, 16), [1, 4, 10, 13, 15], [18, 30, 34, 20, 8])
 items += [(f'T{n}', .061, dict(w=.070, h=.054, spine=sp[n-1], lean=ln[n-1], sw=np.interp(n, [1, 5, 12, 15], [.019, .021, .025, .026]), tp=.040, tp_dir=(0, 1, .45), tp_w=.015)) for n in range(15, 0, -1)]
-items += [(f'C{n}', .047, dict(w=.070, h=.056, front=n > 3, faces=12000 if n == 3 else 1500, arch=.026 if n == 3 else .034, spine=A(.012, .05, .06, .08, .12)[n-3], lean=-6, sw=.013 if n == 3 else .016, tp=.044 if n == 3 else .068, tp_dir=(-.12, .85, -.60), tp_w=.030 if n == 6 else .022, zyg=.036)) for n in range(7, 2, -1)]
+items += [(f'C{n}', .047, dict(w=.070, h=.056, front=n > 3, faces=12000 if n == 3 else 1500, arch=.026 if n == 3 else .034, spine=A(.012, .05, .06, .08, .12)[n-3], lean=-6, sw=.013 if n == 3 else .016, tp=.044 if n == 3 else .068, tp_dir=(-.12, .85, -.60), tp_w=.0205 if n == 6 else .018, zyg=.036)) for n in range(7, 2, -1)]
 pitch = lambda i: np.interp(i, [0, 4, 9, 14, 18, 20, 23], [12, 9, 2, -9, -14, -12, -6])
 end, par = walk(S1 + sf * .004, items, pitch, 'sacrum')
 # axis (C2) and atlas (C1): scans. Their files were rescaled on export; these factors restore the size recorded in the original OBJ files (mm).
@@ -313,7 +313,17 @@ G = settle((T(v), f), hum, SHOULDER, .12); both('scapula', (G(T(v)), f), G(T(A(-
 # ---------------------------------------------------------------- skull (scan, jaw included)
 sk_r = unit(A(.8641, -.4948, .0924)); sk_f = unit(np.cross(Z, sk_r)); sk_u = np.cross(sk_r, sk_f); v, f = load_scan('skull', 36000)
 co = np.c_[v @ sk_f, v @ sk_r, v @ sk_u]; cond = sk_f*(-.343 + .012) + sk_r*(-.029) + sk_u*.118  # between the occipital condyles
-SK_PITCH = -16; T = rigid(cond, sk_r, sk_f, OCC, RIGHT, A(math.cos(rad(SK_PITCH)), 0, math.sin(rad(SK_PITCH)))); skf = (T(v), f); G = settle(skf, (BONES['C1_atlas']['v'], BONES['C1_atlas']['f']), OCC, .16, cap=.03, turn=False); add('skull', (G(T(v)), f), OCC, 'C1_atlas', 'scan')
+SK_PITCH = -16; T = rigid(cond, sk_r, sk_f, OCC, RIGHT, A(math.cos(rad(SK_PITCH)), 0, math.sin(rad(SK_PITCH)))); skf = (T(v), f); G = settle(skf, (BONES['C1_atlas']['v'], BONES['C1_atlas']['f']), OCC, .16, cap=.03, turn=False); sk = (G(T(v)), f); at1 = tree((BONES['C1_atlas']['v'], BONES['C1_atlas']['f']))
+def nod_range(c):
+    n = 0
+    for sgn in (1, -1):
+        for a in range(4, 61, 4):
+            R = np.array(Matrix.Rotation(rad(a*sgn), 3, 'Y')); sh = F * .003
+            if at1.overlap(tree(((sk[0] - c) @ R.T + c + sh, f))): break
+            n += 4
+    return n
+F = A(math.cos(rad(-8)), 0, math.sin(rad(-8))); U = A(-F[2], 0, F[0])
+rng, NOD = max(((nod_range(OCC + F*a + U*b), tuple(OCC + F*a + U*b)) for a in np.arange(0, .061, .015) for b in (-.012, 0, .012)), key=lambda q: q[0]); print('CHECK nod range', rng, 'pivot offset', (A(*NOD) - OCC).round(3)); add('skull', sk, NOD, 'C1_atlas', 'scan')
 
 # ---------------------------------------------------------------- front feet (Dundee scan)
 PROX = np.concatenate([FORE[k] for k in ('carpal_radial', 'carpal_intermediate', 'carpal_ulnar')]); low_end = rul[0][rul[0][:, 2] < rul[0][:, 2].min() + .035]
@@ -349,14 +359,17 @@ def attach(kind, V, piv, shift, base_parent, base_pivot, source):
         if kind == 'hind' and k.startswith('carpal'): continue
         t = k[8] if k.startswith('sesamoid') else None
         parent = f'{kind}_metapodial{t}' if t else base_parent if k.startswith(('carpal', 'metapodial')) else f'{kind}_{k[:-1]}{int(k[-1]) - 1}' if k[-1] != '1' else f'{kind}_metapodial{k[3]}'
-        both(f'{kind}_{k}', (v + shift, FOOT[k][1]), base_pivot if k.startswith('carpal') else (piv[k] if k in piv else v.mean(0)) + shift, parent, source)
+        both(f'{kind}_{k}', (v + shift, FOOT[k][1]), base_pivot - Z*.016 if k.startswith('carpal') else (piv[k] if k in piv else v.mean(0)) + shift, parent, source)
 FORE = {k: G2(q + WRIST) for k, q in FORE.items()}; FORE_PIV = {k: G2(q + WRIST) for k, q in FORE_PIV.items()}; WRIST = G2(WRIST); attach('fore', FORE, FORE_PIV, A(0, 0, 0), 'radius_ulna', WRIST, 'scan-foot')
 print('CHECK fore foot shift', FS.round(4), 'toe lows', [round(min(FORE[f'toe{t}_phalanx{j}'][:, 2].min() for j in (1, 2, 3)), 4) for t in (2, 3, 4, 5)])
 
 # ---------------------------------------------------------------- hind feet: modelled ankle, front-foot scans as stand-ins below it
 ax = np.c_[n_mt, Y, u_mt]; at = lambda u, y, n: ANKLE + u_mt*(u + .008) + Y*y + n_mt*n
 spool = lambda c, w, r: tube([c + Y*x*w for x in (-1, -.8, -.45, 0, .45, .8, 1)], r*A(.88, 1.04, .98, .84, .98, 1.04, .88), r*A(.88, 1.04, .98, .84, .98, 1.04, .88), X)
-ast = (fuse([spool(at(.012, 0, .004), .030, .023), spool(at(.046, .004, .004), .027, .019), blob(at(.030, .002, .004), (.018, .025, .020), ax)], .002, 5, 12000)); tib = (BONES['tibia_fibula_R']['v'], BONES['tibia_fibula_R']['f']); ast = relieve((ast[0] + u_mt*.004, ast[1]), tib); both('astragalus', ast, ANKLE, 'tibia_fibula')
+ast = (fuse([spool(at(.012, 0, .004), .030, .023), spool(at(.046, .004, .004), .027, .019), blob(at(.030, .002, .004), (.018, .025, .020), ax)], .002, 5, 12000)); tib = (BONES['tibia_fibula_R']['v'], BONES['tibia_fibula_R']['f']); ast = (ast[0] + u_mt*.004, ast[1])
+for a in (0, -15, 15, -30, 30, 45): R = np.array(Matrix.Rotation(rad(a), 3, 'Y')); ast = relieve(ast, ((tib[0] - ANKLE) @ R.T + ANKLE, tib[1]), faces=9000 if a != 45 else 3000)  # clear through the joint's swing
+ 
+both('astragalus', ast, ANKLE, 'tibia_fibula')
 heel = [at(.062, -.026, -.002), at(.030, -.027, -.012), at(-.010, -.027, -.030), at(-.050, -.026, -.040), at(-.078, -.025, -.045), at(-.090, -.025, -.046)]
 both('calcaneus', fuse([tube(heel, A(.016, .019, .015, .014, .020, .015), A(.018, .024, .022, .019, .023, .016), Y), blob(at(.024, -.012, -.016), (.012, .014, .014), ax)], .0035, 5, 1600), ANKLE, 'tibia_fibula')
 both('hind_navicular', fuse([blob(at(.069, .017, .002), (.025, .023, .012), ax)], .003, 2, 500), ANKLE, 'tibia_fibula'); both('hind_cuneiform', fuse([blob(at(.081, .020, .002), (.024, .024, .011), ax)], .003, 2, 500), ANKLE, 'tibia_fibula')
@@ -391,3 +404,20 @@ allv = np.concatenate([b['v'] for b in BONES.values()]); print('CHECK bones', le
 car = [k for k in FOOT if k.startswith('carpal')]; print('CHECK wrist bones crossing', [(a, b) for i, a in enumerate(car) for b in car[i+1:] if bvh(f'fore_{a}_R').overlap(bvh(f'fore_{b}_R'))])
 print('CHECK foot lows', {k: round(min(b['v'][:, 2].min() for n, b in BONES.items() if n.startswith(k)), 4) for k in ('fore', 'hind')})
 bpy.ops.wm.save_as_mainfile(filepath=f'{ROOT}/data/skeleton.blend')
+
+# ---------------------------------------------------------------- collision copies: simplified, shrunk 2 mm to stand in for cartilage give
+import json
+for o in objs.values(): o.select_set(False)
+HIT = {}; SCANNED = {n for n, b in BONES.items() if b['source'].split()[0] == 'scan'}
+for name, b in BONES.items():
+    if 'cartilage' in name or 'sesamoid' in name: continue
+    n = {'skull': 5000, 'pelvis': 5000}.get(name, 2600 if name in SCANNED else 420)
+    v, f = finish(mesh_obj(b['v'] - b['pivot'], b['f']), [('TRIANGULATE', {}), ('DECIMATE', dict(ratio=min(1, n / sum(len(q) - 2 for q in b['f']))))])
+    if name.endswith('_L') and name[:-1] + 'R' in HIT: v, f = mirror(HIT[name[:-1] + 'R'])
+    else:
+        o = mesh_obj(v, f); o.data.update(); nr = np.array([x.normal for x in o.data.vertices]); bpy.data.objects.remove(o); v = v - nr * .002; HIT[name] = (v, f)
+    o = mesh_obj(v, f); o.name = 'hit_' + name; o.location = b['pivot'] - A(0, 0, low); o.select_set(True)
+bpy.ops.export_scene.gltf(filepath=f'{ROOT}/public/models/hippo_collision.glb', export_format='GLB', use_selection=True, export_materials='NONE', export_normals=False, export_texcoords=False)
+yup = lambda a: [round(float(x), 5) for x in (a[0], a[2], -a[1])]
+json.dump(dict(knee=yup(lat_f), elbow=yup(lat_a)), open(f'{ROOT}/src/hinges.json', 'w'))  # right-leg hinge axes, glTF frame, pointing right
+print('CHECK collision tris', sum(len(o.data.polygons) for o in bpy.data.objects if o.name.startswith('hit_')))

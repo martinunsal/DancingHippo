@@ -1,24 +1,58 @@
-:root { --ink: #23302f; --soft: #51625f; --paper: #dfe5df; --panel: #f3f5f0; --line: #b4c0b9; color-scheme: light; }
+:root { --ink: #23302f; --soft: #51625f; --paper: #dfe5df; --panel: #f3f5f0; --line: #b4c0b9; --blue: #6fa3c4; --red: #c23b2e; --red-ink: #a32a1f; color-scheme: light; }
 * { box-sizing: border-box; }
-body { margin: 0; height: 100dvh; overflow: hidden; background: var(--paper); color: var(--ink); font: 15px/1.4 "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif; }
-#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
-header { position: fixed; top: 20px; left: 24px; pointer-events: none; }
-h1 { margin: 0; font: 600 26px/1.1 "Iowan Old Style", Palatino, Georgia, serif; }
-header p { margin: 4px 0 0; color: var(--soft); }
-#controls { position: fixed; top: 20px; right: 24px; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
-#controls div { display: flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--panel); }
+body { margin: 0; height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr) 348px; background: var(--paper); color: var(--ink); font: 15px/1.4 "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif; }
+main { position: relative; overflow: hidden; }
+#view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+h1 { position: absolute; top: 18px; left: 24px; margin: 0; font: 600 26px/1.2 "Iowan Old Style", Palatino, Georgia, serif; pointer-events: none; }
+#controls { position: absolute; top: 18px; right: 20px; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+#controls div, .row { display: flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: #fbfcfa; }
 button { font: inherit; color: inherit; background: none; border: 0; border-left: 1px solid var(--line); padding: 7px 12px; cursor: pointer; }
 button:first-child { border-left: 0; }
 button:hover { background: #fff; }
-button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid #1f6f8b; outline-offset: -2px; }
+:is(button, a, summary, input):focus-visible { outline: 2px solid #1f6f8b; outline-offset: -2px; }
 label { cursor: pointer; }
-#bone { position: fixed; left: 24px; bottom: 20px; margin: 0; min-height: 1.4em; font-weight: 600; pointer-events: none; }
+#bone { position: absolute; left: 24px; bottom: 44px; margin: 0; min-height: 1.4em; font-weight: 600; pointer-events: none; }
 #bone span { font-weight: 400; color: var(--soft); }
-footer { position: fixed; right: 24px; bottom: 20px; font-size: 12px; color: var(--soft); }
+footer { position: absolute; left: 24px; right: 24px; bottom: 16px; font-size: 12px; color: var(--soft); }
 a { color: inherit; }
-@media (max-width: 700px) {
-  header { top: 14px; left: 16px; }
-  #controls { top: 68px; left: 16px; right: 16px; align-items: flex-start; }
-  button { padding: 7px 9px; }
-  #bone { left: 16px; bottom: 76px; } footer { left: 16px; right: 16px; bottom: 14px; }
+
+aside { background: var(--panel); border-left: 1px solid var(--line); overflow-y: auto; }
+#top { position: sticky; top: 0; z-index: 2; background: var(--panel); border-bottom: 1px solid var(--line); padding: 16px 18px 12px; }
+.row button { flex: 1; }
+#status { margin-top: 12px; min-height: 4.3em; }
+#status strong { display: block; }
+#status.bad strong { color: var(--red-ink); }
+#status ul { margin: 2px 0 0; padding: 0; list-style: none; font-size: 13px; color: var(--soft); }
+.key { margin: 8px 0 0; font-size: 13px; }
+.key i { display: inline-block; width: 18px; height: 6px; border-radius: 3px; margin-right: 6px; vertical-align: 2px; }
+.key .blue { background: var(--blue); } .key .red { background: var(--red); margin-left: 10px; }
+.fine { margin: 4px 0 0; font-size: 12px; color: var(--soft); }
+details { border-bottom: 1px solid var(--line); }
+summary { padding: 11px 18px; font-weight: 600; cursor: pointer; }
+summary em { font: 400 13px/1 inherit; font-style: normal; color: var(--red-ink); margin-left: 8px; }
+section { padding: 0 18px 12px; }
+section h2 { margin: 6px 0 2px; font-size: 14px; font-weight: 600; }
+section.found h2 { text-decoration: underline; text-decoration-color: #c98a1b; text-decoration-thickness: 3px; text-underline-offset: 4px; }
+section .note { margin: 0 0 4px; font-size: 12px; color: var(--soft); }
+.slider { display: grid; grid-template-columns: 52px minmax(0, 1fr) 46px; gap: 0 10px; align-items: center; padding: 3px 0 5px; font-size: 14px; }
+.slider output { text-align: right; font-variant-numeric: tabular-nums; }
+.slider.bad output { color: var(--red-ink); font-weight: 600; }
+.slider .ends { grid-column: 2; display: flex; justify-content: space-between; font-size: 11px; line-height: 1.1; color: var(--soft); }
+/* the thumb is 16px wide, so the track is inset by 8px to line the colours up with the thumb's centre */
+.track { position: relative; height: 22px; }
+.track::before { content: ""; position: absolute; left: 8px; right: 8px; top: 8px; height: 6px; border-radius: 3px; background: var(--band, var(--blue)); }
+.track::after { content: ""; position: absolute; left: calc(8px + (100% - 16px) * var(--zero)); top: 4px; width: 2px; margin-left: -1px; height: 14px; background: var(--ink); opacity: .45; }
+.waiting .track::before { opacity: .5; }
+input[type=range] { appearance: none; -webkit-appearance: none; position: absolute; z-index: 1; inset: 0; width: 100%; height: 22px; margin: 0; background: none; cursor: pointer; }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: #fff; border: 2px solid var(--ink); }
+input[type=range]::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: #fff; border: 2px solid var(--ink); }
+
+@media (max-width: 760px) {
+  body { grid-template-columns: 1fr; grid-template-rows: 46dvh minmax(0, 1fr); }
+  aside { border-left: 0; border-top: 1px solid var(--line); }
+  h1 { top: 10px; left: 14px; font-size: 21px; }
+  #controls { top: 42px; left: 14px; right: 14px; align-items: flex-start; gap: 6px; }
+  #controls button { padding: 5px 9px; } #controls label { font-size: 13px; }
+  #bone { left: 14px; bottom: 44px; font-size: 14px; } footer { left: 14px; right: 14px; bottom: 6px; font-size: 10px; }
+  #top { position: static; padding: 12px 14px; } #status { min-height: 0; }
 }

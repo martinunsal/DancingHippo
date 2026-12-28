@@ -7,10 +7,12 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "skeleton": "blender -b --factory-startup -P tools/build_skeleton.py"
+    "skeleton": "blender -b --factory-startup -P tools/build_skeleton.py",
+    "test": "vite build --ssr tests/rig.ts --outDir node_modules/.rig-test --logLevel error && node node_modules/.rig-test/rig.js"
   },
   "dependencies": {
-    "three": "^0.188.0"
+    "three": "^0.188.0",
+    "three-mesh-bvh": "^0.10.1"
   },
   "devDependencies": {
     "@types/three": "^0.188.0",

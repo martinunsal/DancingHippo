@@ -6,16 +6,27 @@
 <link rel="stylesheet" href="/src/style.css">
 </head>
 <body>
-<canvas id="view" aria-label="3D hippo skeleton. Drag to turn it, scroll to zoom."></canvas>
-<header><h1>Dancing Hippo</h1><p>Standing</p></header>
-<div id="controls">
-  <div role="group" aria-label="Camera view">
-    <button data-view="side">Side</button><button data-view="front">Front</button><button data-view="back">Back</button><button data-view="top">Top</button><button data-view="quarter">Three-quarter</button>
+<main>
+  <canvas id="view" aria-label="3D hippo skeleton. Drag to turn it, scroll to zoom, click a bone to find its sliders."></canvas>
+  <h1>Dancing Hippo</h1>
+  <div id="controls">
+    <div role="group" aria-label="Camera view">
+      <button data-view="side">Side</button><button data-view="front">Front</button><button data-view="back">Back</button><button data-view="top">Top</button><button data-view="quarter">Three-quarter</button>
+    </div>
+    <label><input type="checkbox" id="tint"> Tint bones that aren’t real scans</label>
   </div>
-  <label><input type="checkbox" id="tint"> Tint bones that aren’t real scans</label>
-</div>
-<p id="bone" role="status">Loading the skeleton…</p>
-<footer>Scans: <a href="https://sketchfab.com/LapworthMuseum">Lapworth Museum of Geology</a> (Jack Mayer Wood, CC BY-NC). Front feet: <a href="https://sketchfab.com/3d-models/hippopotamus-forefoot-8808ef8a6022451b9ac92a4b4f0a0f5f">University of Dundee Museum Collections</a> (Courtney Wong, CC BY)</footer>
+  <p id="bone">Loading the skeleton…</p>
+  <footer>Scans: <a href="https://sketchfab.com/LapworthMuseum">Lapworth Museum of Geology</a> (Jack Mayer Wood, CC BY-NC). Front feet: <a href="https://sketchfab.com/3d-models/hippopotamus-forefoot-8808ef8a6022451b9ac92a4b4f0a0f5f">University of Dundee Museum Collections</a> (Courtney Wong, CC BY)</footer>
+</main>
+<aside aria-label="Pose">
+  <div id="top">
+    <div class="row"><button id="reset">Stand</button><button id="copy">Copy pose link</button></div>
+    <div id="status" role="status"></div>
+    <p class="key"><i class="blue"></i>bones allow it <i class="red"></i>bones collide or the joint comes apart</p>
+    <p class="fine">Muscles and ligaments would stop a real hippo sooner. Red zones shift as you pose.</p>
+  </div>
+  <div id="joints"></div>
+</aside>
 <script type="module" src="/src/main.ts"></script>
 </body>
 </html>
