@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { HitMesh, Problem } from './collide';
+import type { ToBody } from './body-worker';
 import { weighUp } from './balance';
 import { Skeleton } from './kinematics';
 import { describeBone, describeSource } from './names';
@@ -98,6 +99,33 @@ async function start() {
   scene.add(hippo);
   const at = (n: string) => sk.world[sk.index.get(n)!];
 
+  // the body: worked out in the background, drawn over the bones
+  const flesh = new THREE.MeshStandardMaterial({ color: '#8d7f8a', roughness: 0.6, transparent: true });
+  const skin = new THREE.Mesh(new THREE.BufferGeometry(), flesh), mask = new THREE.Mesh(skin.geometry, new THREE.MeshBasicMaterial({ colorWrite: false }));
+  mask.renderOrder = 1; skin.renderOrder = 2; // the mask hides the far side of the skin, so only the near side tints the bones
+  skin.castShadow = true;
+  hippo.add(mask, skin);
+  let look = 'see-through', bodyVersion = 0;
+  const bodyWorker = new Worker(new URL('./body-worker.ts', import.meta.url), { type: 'module' });
+  bodyWorker.postMessage({ type: 'init', bones: all, rig } satisfies ToBody);
+  bodyWorker.onmessage = ({ data }) => {
+    if (data.version !== bodyVersion) return;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(data.position, 3)); g.setIndex(new THREE.BufferAttribute(data.index, 1)); g.computeVertexNormals();
+    skin.geometry.dispose(); skin.geometry = mask.geometry = g;
+    if (data.fine) document.body.dataset.skin = String(data.version);
+    draw();
+  };
+  const looks = document.querySelectorAll<HTMLButtonElement>('[data-look]');
+  function dress() {
+    looks.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.look === look)));
+    skin.visible = mask.visible = look !== 'bones';
+    flesh.opacity = look === 'solid' ? 1 : 0.42;
+    draw();
+  }
+  looks.forEach((b) => b.addEventListener('click', () => { look = b.dataset.look!; dress(); }));
+  dress();
+
   // rib cartilage is flexible: stretch each piece between its rib and its place on the breastbone
   const cartilage = new Map(bones.filter((b) => b.name.startsWith('costal')).map((b) => {
     const p = b.geometry.getAttribute('position'), v = new THREE.Vector3(), tip = new THREE.Vector3();
@@ -125,7 +153,7 @@ async function start() {
     const quip = cm < 10 ? 'Wobbly.' : cm < 25 ? 'Only cartoon physics can help.' : cm < 50 ? 'Clear the front row.' : 'Evacuate the theatre.';
     verdict.textContent = lift ? 'Airborne. Landing is a separate problem.' : !far ? 'Balanced. The weight is over the feet.' : `Weight is ${cm} cm past the feet, toppling ${tilt}. ${quip}`;
   }
-  meter.addEventListener('change', applyPose);
+  meter.addEventListener('change', () => applyPose());
   function applyPose() {
     sk.solve(pose);
     for (const b of bones) {
@@ -142,6 +170,7 @@ async function start() {
     hippo.position.y = lift - floorY;
     extent.translate(hippo.position);
     weigh(floorY, lift);
+    bodyWorker.postMessage({ type: 'pose', pose: { ...pose }, floor: lift ? -Infinity : floorY, version: ++bodyVersion } satisfies ToBody);
     draw();
   }
 

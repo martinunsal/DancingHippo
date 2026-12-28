@@ -1,22 +1,16 @@
 import { Vector3 } from 'three';
+import { weighFlesh, type Lump } from './body';
 import type { HitMesh } from './collide';
 import type { Skeleton } from './kinematics';
 
-/**
- * A rough guess at where a hippo's weight sits, since the skeleton has no flesh yet.
- * Each entry: bone, share of body weight, and how far below the bone the weight hangs (metres, in the standing pose).
- */
-const FLESH: [bone: string, share: number, below: number][] = [
-  ['T3', 0.11, 0.22], ['T6', 0.13, 0.26], ['T9', 0.14, 0.3], ['T12', 0.13, 0.3], ['L1', 0.12, 0.28], ['L4', 0.07, 0.22], ['pelvis', 0.05, 0.05],
-  ['skull', 0.09, 0.08], ['C4', 0.05, 0.08],
-  ...['R', 'L'].flatMap((s): [string, number, number][] => [[`humerus_${s}`, 0.015, 0.08], [`radius_ulna_${s}`, 0.01, 0.1], [`femur_${s}`, 0.025, 0.12], [`tibia_fibula_${s}`, 0.005, 0.1]]),
-];
-const TOTAL = FLESH.reduce((t, f) => t + f[1], 0);
-
+const flesh = new WeakMap<Skeleton, Lump[]>();
+/** Where the weight of the whole body sits in the current pose. */
 export function centreOfMass(sk: Skeleton, out = new Vector3()) {
+  let lumps = flesh.get(sk);
+  if (!lumps) flesh.set(sk, (lumps = weighFlesh(sk)));
   const v = new Vector3();
   out.set(0, 0, 0);
-  for (const [bone, share, below] of FLESH) out.addScaledVector(v.set(0, -below, 0).applyMatrix4(sk.world[sk.index.get(bone)!]), share / TOTAL);
+  for (const l of lumps) out.addScaledVector(v.copy(l.at).applyMatrix4(sk.world[l.bone]), l.share);
   return out;
 }
 

@@ -13,6 +13,9 @@
     <div role="group" aria-label="Camera view">
       <button data-view="side">Side</button><button data-view="front">Front</button><button data-view="back">Back</button><button data-view="top">Top</button><button data-view="quarter">Three-quarter</button>
     </div>
+    <div role="group" aria-label="Body">
+      <button data-look="bones">Bones</button><button data-look="see-through">See-through</button><button data-look="solid">Solid</button>
+    </div>
     <label><input type="checkbox" id="tint"> Tint bones that aren’t real scans</label>
   </div>
   <p id="bone">Loading the skeleton…</p>
@@ -29,7 +32,7 @@
   </div>
   <div id="balance">
     <label><input type="checkbox" id="weigh" checked> Imbalance-o-meter</label>
-    <div id="meter"><div class="gauge"><i></i></div><p id="verdict"></p><p class="fine">A rough guess at where the weight sits, until the hippo has a body.</p></div>
+    <div id="meter"><div class="gauge"><i></i></div><p id="verdict"></p><p class="fine">Weighs the rough body, taking flesh as equally heavy all over.</p></div>
   </div>
   <div id="joints"></div>
 </aside>

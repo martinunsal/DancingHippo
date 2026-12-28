@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import { Checker, type Problem } from '../src/collide';
 import { centreOfMass, outline, overhang, weighUp } from '../src/balance';
+import { growSkin, skinGauge } from '../src/body';
 import { buildRig, withFeet, type Pose } from '../src/rig';
 import poses from '../src/poses.json';
 import { loadBones, loadHits } from './load';
@@ -56,6 +57,23 @@ for (const set of poses as unknown as { name: string; on: string[]; balletic: Po
   const stands = (n: string) => set.on.some((x) => n.startsWith('hind_') && n.endsWith(`_${x}`)), foot = Math.max(...set.on.map((x) => Math.min(...[...low].filter(([n]) => n.startsWith('hind_') && n.endsWith(`_${x}`)).map((y) => y[1])))), rest = Math.min(...[...low].filter(([n]) => !stands(n)).map((x) => x[1]));
   check(`${name}: only the standing feet are on the floor`, rest - foot > 0.05, (rest - foot).toFixed(3));
 }
+// the body
+c.sk.solve({});
+{
+  const t = performance.now(), { position, index } = growSkin(c.sk, 0), ms = performance.now() - t, edges = new Map<number, number>(), n = position.length / 3;
+  for (let i = 0; i < index.length; i += 3) for (let k = 0; k < 3; k++) { const a = index[i + k], b = index[i + ((k + 1) % 3)]; edges.set(a * n + b, (edges.get(a * n + b) ?? 0) + 1); }
+  let volume = 0; const p = (i: number) => new Vector3().fromArray(position, 3 * i);
+  for (let i = 0; i < index.length; i += 3) volume += p(index[i]).dot(p(index[i + 1]).cross(p(index[i + 2]))) / 6;
+  check('the skin is closed', [...edges.keys()].every((e) => edges.has((e % n) * n + Math.floor(e / n))));
+  check('the skin faces outwards', volume > 0, `${(volume * 1000).toFixed(0)} litres, grown in ${ms.toFixed(0)} ms`);
+}
+for (const [name, pose] of [['standing', {}], ...(poses as unknown as { name: string; plausible: Pose }[]).map((p) => [p.name, p.plausible])] as [string, Pose][]) {
+  c.sk.solve(pose);
+  const gauge = skinGauge(c.sk), out: string[] = [], v = new Vector3();
+  for (const h of hits) { const m = c.sk.world[c.sk.index.get(h.name)!]; let worst = 0; for (let i = 0; i < h.position.length; i += 9) worst = Math.max(worst, gauge(...(v.set(h.position[i], h.position[i + 1], h.position[i + 2]).applyMatrix4(m).toArray()))); if (worst > 0.005) out.push(`${h.name} ${(worst * 1000).toFixed(0)} mm`); }
+  check(`${name}: no bones poke through the skin`, out.length === 0, out.join(', '));
+}
+
 // imbalance-o-meter
 const square: [number, number][] = [[0, 0], [1, 0], [1, 1], [0, 1], [0.5, 0.5]], hull = outline(square);
 check('outline drops inner points', hull.length === 4);

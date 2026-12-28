@@ -29,7 +29,10 @@ Arabesque, plié, en pointe, pirouette and grand jeté. Each comes in two versio
 The arabesque is matched to angles read by eye from one drawing. The others aim at the textbook position for a human dancer. `npm run fit <pose> [seed]` runs the random search and prints both versions; the chosen ones are in `src/poses.json`, and a closer match may exist. The search discourages twisting the spine and sliding the shoulder blades, because no bone stops either one, so the shoulder blades can still float off the ribs.
 
 ## Imbalance-o-meter
-Shows how far the hippo's weight lies outside its feet. `npm run balance` tips and rolls each plausible pose until the weight is over the feet, bending the standing ankle where that keeps the sole flat. The balletic poses make no attempt to balance. With no flesh on the skeleton yet, the weight is spread over the bones by guesswork (`src/balance.ts`): about 75% in the trunk, 14% in the head and neck, and 11% in the legs.
+Shows how far the hippo's weight lies outside its feet. `npm run balance` tips and rolls each plausible pose until the weight is over the feet, bending the standing ankle where that keeps the sole flat. The balletic poses make no attempt to balance. The weight comes from the rough body below, taking flesh as equally heavy throughout, so lungs and dense bone are ignored.
+
+## The body
+A first rough body: blobs of flesh fixed to the bones and melted into one skin (`src/body.ts`). The skin is grown afresh for each pose, because stretching a standing skin over these poses tore it at the armpits and groin. The shape was judged by eye. The body does not limit the pose: only bones count for the red zones, so flesh may pass through flesh.
 
 ## What is real and what is modelled
 | Source | Bones |
