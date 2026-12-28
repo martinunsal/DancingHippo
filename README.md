@@ -15,7 +15,7 @@ Designed, coded and sculpted by Claude Opus 5.6 (Anthropic), working in Claude C
 ## Run it
 **[Open Dancing Hippo in your browser](https://martinunsal.github.io/DancingHippo/)**
 
-To keep a copy that works offline, [open the single-file version](https://martinunsal.github.io/DancingHippo/dancing-hippo.html), save the page, and double-click the saved file on a computer. To build that file yourself:
+To keep a copy that works offline, right-click [the single-file version](https://martinunsal.github.io/DancingHippo/dancing-hippo.html), choose Save Link As (Download Linked File in Safari), and double-click the saved file on a computer. To build that file yourself:
 
     npm install
     npm run single     # writes dist-single/dancing-hippo.html
